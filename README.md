@@ -1,0 +1,82 @@
+# Amanorsac Drum Gate
+
+A native Windows x64 VST3 and standalone drum gate. Version 1.1.0.
+
+Linear-phase frequency gating, an independent detector chain, variable lookahead, a retrigger lockout and an external sidechain input. Built on JUCE 9.
+
+![Interface](docs/interface.png)
+
+## Install
+
+Close your DAW. Run `Install.ps1` from the release folder in PowerShell, or copy the whole `Amanorsac Drum Gate.vst3` folder into `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio`, beside the rest of the suite. Rescan VST3 plugins in your DAW. If your DAW does not scan the per-user location, copy the bundle into `C:\Program Files\Common Files\VST3` with administrator permission. Insert **Amanorsac Drum Gate** on a mono or stereo audio track.
+
+A standalone executable is included for auditioning with your audio interface. Pick your device in its audio settings. Use headphones when a microphone input is enabled.
+
+## Controls
+
+| Control | Range | Default | Purpose |
+|---|---|---|---|
+| Threshold | -72 to 0 dBFS | -30 dB | Level at which the filtered detector opens the gate |
+| Depth | 0 to 80 dB | 48 dB | Maximum gain reduction while closed |
+| Attack | 0.01 to 30 ms | 0.15 ms | Opening time constant |
+| Hold | 0 to 250 ms | 35 ms | Minimum time held open after the last detection |
+| Release | 5 to 1500 ms | 140 ms | Closing time constant |
+| Hysteresis | 0 to 18 dB | 6 dB | How far below the threshold the gate closes |
+| Retrigger | 0 to 200 ms | 25 ms | Lockout after closing, before the gate may open again |
+| Lookahead | 0 to 5 ms | 1.5 ms | How far the detector runs ahead of the audio |
+| Detect Low / High | 20 Hz to 18 / 20 kHz | 60 Hz / 8 kHz | Trigger band, 12 dB per octave each side |
+| Gate Low / High | 20 Hz to 18 / 20 kHz | 120 Hz / 8 kHz | Audio band attenuated in frequency mode |
+| Mix | 0 to 100 % | 100 % | Parallel dry and processed blend |
+| Output | -24 to +12 dB | 0 dB | Output trim, applied to the audition path too |
+
+Four switches sit above the knobs: **Frequency-dependent**, **External sidechain**, **Audition detector** and **Bypass**.
+
+Drag a knob, hold Shift for fine control, use the wheel or arrow keys, double-click to reset, or click the value to type one. The window is resizable and its size is stored with the session. Factory presets are starting points and replace the current settings. The DAW saves and restores every parameter. No user preset files are implemented in this version.
+
+## How it behaves
+
+**Attack and release are time constants**, not time-to-completion. Smoothing runs in the decibel domain, so a 140 ms release travels the same number of decibels per unit time throughout the tail rather than collapsing at the start.
+
+**Hysteresis** sets a second, lower threshold for closing. **Retrigger** then blocks re-opening for a fixed time after the gate has closed, which stops snare buzz or cymbal wash from flapping the gate open again.
+
+**Lookahead** delays the detector less than the audio, so the gate is already open when a transient arrives. Total latency does not change with the setting. Reported latency is 128 samples of band-split group delay plus 5 ms, which is 368 samples at 48 kHz. Bypass is a latency-aligned dry path.
+
+**Detect Low / High** filter the signal that decides when the gate opens. They do not EQ the output. **Audition detector** routes that filtered signal to the output, aligned with the normal output latency. Turn it off after tuning.
+
+**External sidechain** triggers from the sidechain bus instead of the track. Enable and route that bus in your DAW first. With the bus absent or disabled the plugin falls back to the track signal.
+
+**Frequency-dependent** attenuates only the **Gate Low / High** region and passes the rest through. The split is a 257-tap Blackman-windowed linear-phase complementary filter pair, not a brick-wall spectral mask. Transitions overlap smoothly, so attenuation near the band edges is less than the Depth setting, and very narrow bands may not reach it at all. At unity gate gain the two halves reconstruct the input exactly. Transitions broaden at higher sample rates because the tap count is fixed. No FFT is used. This does not classify drum types or separate simultaneous instruments.
+
+Stereo detection uses the stronger channel and applies identical gain to both. Frequencies are capped below Nyquist, and each Low value is treated as no higher than its matching High value. The display reports gate control gain, not total broadband output reduction in frequency mode. Switching bypass or audition during playback can produce a discontinuity; stop playback for routing changes.
+
+## Presets
+
+| Preset | Intent |
+|---|---|
+| Default / full band | Neutral starting point |
+| Kick / tight low end | Narrow low detector, deep cut, long lockout |
+| Snare / natural body | Mid detector, moderate depth, keeps ghost notes |
+| Toms / long resonance | Low detector, long hold and release |
+| Hi-hat / tighten | High detector, very fast envelope |
+| Cymbal spill / frequency gate | Detects the snare, reduces high spill only |
+| Room / ambience control | Slow, shallow, with extra lookahead |
+
+## Build
+
+Requires Visual Studio C++ build tools, CMake 3.22 or newer, and JUCE 9. The SDK path defaults to `C:/JUCE` and can be overridden.
+
+```powershell
+cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DJUCE_PATH=C:/JUCE
+cmake --build build --config Release --parallel 6
+ctest --test-dir build -C Release --output-on-failure
+```
+
+`GateDSP` runs the headless DSP suite. `GateIntegration` renders audio through the full processor, drives the editor, checks state recall across all presets and writes `docs/interface.png`.
+
+## Research and design basis
+
+[FabFilter Pro-G time controls](https://www.fabfilter.com/help/pro-g/using/timecontrols) cover fast drum attack, hold, release and hysteresis. [FabFilter expert mode](https://www.fabfilter.com/help/pro-g/using/expertmode) distinguishes sidechain filtering and audition from output processing. [The Sonnox Oxford Drum Gate guide](https://dload.sonnoxplugins.com/pub/plugins/UserGuides/Oxford_Drum_Gate_User_Guide.html) is a reference for separating detection from decay shaping. These informed the control set. The implementation is an independently written conventional gate and uses none of their proprietary algorithms.
+
+## Release scope
+
+Windows x64 only, unsigned local build. See `docs/VALIDATION.md` for the checks that were run, and note that they are not a substitute for third-party DAW compatibility testing. No signing certificate, commercial JUCE entitlement or distribution license is asserted by this build. Read `THIRD_PARTY.md` before distributing.

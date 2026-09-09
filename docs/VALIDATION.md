@@ -1,0 +1,49 @@
+# Validation record
+
+Version 1.1.0. Windows 11 x64, Visual Studio 18 toolset, JUCE 9.0.0, Release configuration.
+
+## What was run
+
+**GateDSP** (`Tests/GateTests.cpp`, headless, no JUCE). Repeated at 44100, 48000, 96000 and 192000 Hz:
+
+- silence closes the gate down to the depth floor
+- signal above the threshold opens the gate
+- bypass output is sample-accurate against the reported latency
+- a fully dry mix is unity gain
+- with zero depth the complementary band split reconstructs the input to within 1e-6
+- the frequency gate keeps content below the selected band
+- the frequency gate cuts inside the band by more than 27 dB
+- the full-band gate cuts the whole signal
+- output is finite for every sample of every case
+
+At 48 kHz only:
+
+- a trigger above the threshold opens the gate
+- hysteresis keeps it open below the opening threshold
+- it closes below the hysteresis threshold
+- hold bridges short gaps
+- the retrigger lockout blocks an early re-open and releases once it expires
+- reported latency does not change with the lookahead setting
+- lookahead preserves more of a fast transient than no lookahead
+
+**GateIntegration** (`Tests/Host.cpp`, in-process, full processor and editor):
+
+- 200 blocks of 512 samples render finite output
+- an anti-phase stereo pair stays anti-phase, confirming linked stereo gain
+- all seven factory presets render finite output
+- parameter state survives a save and reload into a second processor instance
+- the editor constructs, its meter timer runs, and it snapshots to `docs/interface.png`
+
+Both are registered with CTest and pass.
+
+**pluginval** 1.x, strictness level 10, in-process, against the built VST3 bundle: SUCCESS with no warnings or errors. It covers cold and warm open, plugin info, editor open and close, audio processing at 44100, 48000 and 96000 Hz across block sizes 64 to 1024, non-blocking and denormal checks, automation, editor automation, automatable parameters, background-thread state restore, parameter thread safety, bus enumeration and reconfiguration, and parameter fuzzing. Full log in `pluginval-report.txt`. The Steinberg VST3 validator itself was not supplied to pluginval and was skipped.
+
+**Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.1.0.
+
+## What was not run
+
+- No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
+- The standalone executable builds and links but was not launched against an audio device.
+- No macOS, Linux, AU, AAX or 32-bit build exists.
+- The bundle is unsigned. Windows SmartScreen may warn on first use.
+- No listening test, null test against another gate, or measured impulse response is included in this record.
