@@ -1,6 +1,6 @@
 # Validation record
 
-Version 1.1.0. Windows 11 x64, Visual Studio 18 toolset, JUCE 9.0.0, Release configuration.
+Version 1.2.0. Windows 11 x64, Visual Studio 18 toolset, JUCE 9.0.0, Release configuration.
 
 ## What was run
 
@@ -33,12 +33,13 @@ At 48 kHz only:
 - all seven factory presets render finite output
 - parameter state survives a save and reload into a second processor instance
 - the editor constructs, its meter timer runs, and it snapshots to `docs/interface.png`
+- the About panel constructs and snapshots to `docs/about.png`
 
 Both are registered with CTest and pass.
 
 **pluginval** 1.x, strictness level 10, in-process, against the built VST3 bundle: SUCCESS with no warnings or errors. It covers cold and warm open, plugin info, editor open and close, audio processing at 44100, 48000 and 96000 Hz across block sizes 64 to 1024, non-blocking and denormal checks, automation, editor automation, automatable parameters, background-thread state restore, parameter thread safety, bus enumeration and reconfiguration, and parameter fuzzing. Full log in `pluginval-report.txt`. The Steinberg VST3 validator itself was not supplied to pluginval and was skipped.
 
-**Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.1.0.
+**Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.2.0.
 
 ## What was not run
 

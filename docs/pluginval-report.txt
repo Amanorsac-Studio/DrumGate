@@ -1,5 +1,5 @@
 Started validating: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\Amanorsac Drum Gate.vst3
-Random seed: 0x40ca877
+Random seed: 0x511f443
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
@@ -7,7 +7,7 @@ Starting tests in: pluginval / Scan for plugins located in: C:\Users\amano\Docum
 Num plugins found: 1
 
 Testing plugin: VST3-Amanorsac Drum Gate-b768e8a3-7f0fa189
-Amanorsac Studio: Amanorsac Drum Gate v1.1.0
+Amanorsac Studio: Amanorsac Drum Gate v1.2.0
 Completed tests in pluginval / Scan for plugins located in: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\Amanorsac Drum Gate.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...

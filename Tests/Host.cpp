@@ -73,6 +73,14 @@ int main (int argc, char** argv)
     PNGImageFormat png;
     if (! png.writeImageToStream (picture, stream)) return 5;
 
-    std::cout << "PASS: render, stereo linking, presets, state recall, editor snapshot\n";
+    AboutPanel about;
+    about.setBounds (0, 0, 580, 440);
+    auto aboutPicture = about.createComponentSnapshot (about.getLocalBounds());
+    File aboutFile = out.getSiblingFile ("about.png");
+    aboutFile.deleteFile();
+    FileOutputStream aboutStream (aboutFile);
+    if (! png.writeImageToStream (aboutPicture, aboutStream)) return 6;
+
+    std::cout << "PASS: render, stereo linking, presets, state recall, editor and about snapshots\n";
     return 0;
 }
