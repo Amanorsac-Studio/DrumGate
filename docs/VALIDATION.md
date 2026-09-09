@@ -44,7 +44,7 @@ Both are registered with CTest and pass.
 ## What was not run
 
 - No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
-- The standalone executable builds and links but was not launched against an audio device.
+- The standalone executable was launched and its window captured, but it was not driven through a real audio interface with signal.
 - No macOS, Linux, AU, AAX or 32-bit build exists.
 - The bundle is unsigned. Windows SmartScreen may warn on first use.
 - No listening test, null test against another gate, or measured impulse response is included in this record.

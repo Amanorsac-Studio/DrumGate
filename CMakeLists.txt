@@ -25,11 +25,12 @@ juce_add_binary_data(BrandAssets SOURCES
     Assets/Inter.ttf
     Assets/JetBrainsMono.ttf)
 
-target_sources(DrumGate PRIVATE Source/Plugin.cpp)
+target_sources(DrumGate PRIVATE Source/Plugin.cpp Source/Standalone.cpp)
 target_compile_definitions(DrumGate PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
-    JUCE_VST3_CAN_REPLACE_VST2=0)
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 target_link_libraries(DrumGate
     PRIVATE BrandAssets juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags)

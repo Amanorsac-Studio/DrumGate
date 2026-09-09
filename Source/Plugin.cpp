@@ -4,6 +4,10 @@
 
 using namespace juce;
 
+// Set by the standalone host window, so the editor can offer audio settings there.
+// Stays null in every plugin format.
+AudioDeviceManager* standaloneDeviceManager = nullptr;
+
 //==============================================================================
 struct ParameterSpec { const char* id; const char* label; float min, max, value, skew; const char* unit; };
 
@@ -492,6 +496,49 @@ public:
 };
 
 //==============================================================================
+// Audio device chooser for the standalone build, dressed in the plugin's own skin
+// rather than the stock grey panel.
+class AudioSettingsPanel final : public Component
+{
+public:
+    explicit AudioSettingsPanel (AudioDeviceManager& manager)
+        : selector (manager, 0, 2, 0, 2, false, false, true, false)
+    {
+        setLookAndFeel (&laf);
+        addAndMakeVisible (selector);
+        addAndMakeVisible (close);
+        close.onClick = [this]
+        {
+            if (auto* dialog = findParentComponentOfClass<DialogWindow>())
+                dialog->exitModalState (0);
+        };
+        setSize (540, 480);
+    }
+
+    ~AudioSettingsPanel() override { setLookAndFeel (nullptr); }
+
+    void paint (Graphics& g) override
+    {
+        g.fillAll (Palette::ink);
+        g.setColour (Palette::muted);
+        g.setFont (Font (FontOptions (11.0f)));
+        g.drawText ("AUDIO DEVICE", 20, 14, 300, 16, Justification::centredLeft);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (20).withTrimmedTop (18);
+        close.setBounds (r.removeFromBottom (30).removeFromRight (108));
+        selector.setBounds (r.withTrimmedBottom (12));
+    }
+
+private:
+    Skin laf;
+    AudioDeviceSelectorComponent selector;
+    TextButton close { "Close" };
+};
+
+//==============================================================================
 // A log-scaled frequency range you drag directly: an edge moves one end, the
 // middle shifts the whole band. This is where the trigger band is chosen.
 class BandStrip : public Component,
@@ -858,11 +905,22 @@ public:
         setupB    .setBounds (208, y, 34, h);
         copyAcross.setBounds (246, y, 84, h);
         previous  .setBounds (352, y, 26, h);
-        presetName.setBounds (382, y, 480, h);
-        next      .setBounds (866, y, 26, h);
-        loadSetup .setBounds (916, y, 56, h);
-        saveSetup .setBounds (976, y, 56, h);
-        aboutButton.setBounds (1058, y, 88, h);
+        presetName.setBounds (382, y, 460, h);
+        next      .setBounds (846, y, 26, h);
+        loadSetup .setBounds (894, y, 54, h);
+        saveSetup .setBounds (952, y, 54, h);
+
+        const bool standalone = standaloneDeviceManager != nullptr;
+        audioButton.setVisible (standalone);
+        if (standalone)
+        {
+            audioButton.setBounds (1030, y, 54, h);
+            aboutButton.setBounds (1088, y, 58, h);
+        }
+        else
+        {
+            aboutButton.setBounds (1030, y, 116, h);
+        }
 
         triggerBand.setBounds (44, 332, 1092, 66);
         gateBand   .setBounds (44, 404, 1092, 66);
@@ -913,6 +971,7 @@ private:
         presetName.setTooltip ("Click to choose a factory preset. An asterisk means the settings have been changed since it was loaded.");
         loadSetup.setTooltip ("Load a setup file from disk.");
         saveSetup.setTooltip ("Save the current settings to a file.");
+        audioButton.setTooltip ("Choose the audio device and inputs for the standalone application.");
 
         undoButton.onClick  = [this] { p.undo.undo(); };
         redoButton.onClick  = [this] { p.undo.redo(); };
@@ -924,6 +983,7 @@ private:
         presetName.onClick  = [this] { showPresetMenu(); };
         loadSetup.onClick   = [this] { openSetupFile(); };
         saveSetup.onClick   = [this] { writeSetupFile(); };
+        audioButton.onClick = [this] { showAudioSettings(); };
         aboutButton.onClick = [this] { showAbout(); };
 
         presetSnapshot = p.captureParameters();
@@ -1040,7 +1100,7 @@ private:
         g.drawRoundedRectangle (bar.reduced (0.5f), 6.0f, 1.0f);
 
         g.setColour (Palette::lineSoft);
-        for (int x : { 162, 340, 906, 1046 })
+        for (int x : { 162, 340, 884, 1020 })
             g.drawVerticalLine (x, 88.0f, 108.0f);
 
         g.setColour (Palette::faint);
@@ -1202,6 +1262,20 @@ private:
         g.drawText ("FILTER THE TRIGGER.  SHAPE THE TAIL.", 640, 734, 480, 16, Justification::right);
     }
 
+    void showAudioSettings()
+    {
+        if (standaloneDeviceManager == nullptr) return;
+        DialogWindow::LaunchOptions o;
+        o.dialogTitle = "Audio Settings";
+        o.content.setOwned (new AudioSettingsPanel (*standaloneDeviceManager));
+        o.dialogBackgroundColour = Palette::ink;
+        o.escapeKeyTriggersCloseButton = true;
+        o.useNativeTitleBar = true;
+        o.resizable = false;
+        o.componentToCentreAround = this;
+        o.launchAsync();
+    }
+
     void showAbout()
     {
         DialogWindow::LaunchOptions o;
@@ -1222,9 +1296,10 @@ private:
     TextButton undoButton { "UNDO" }, redoButton { "REDO" };
     TextButton setupA { "A" }, setupB { "B" }, copyAcross { "COPY A>B" };
     TextButton previous { "<" }, next { ">" }, presetName { "" };
-    TextButton loadSetup { "LOAD" }, saveSetup { "SAVE" }, aboutButton { "ABOUT" };
+    TextButton loadSetup { "LOAD" }, saveSetup { "SAVE" }, audioButton { "AUDIO" }, aboutButton { "ABOUT" };
     std::vector<TextButton*> barButtons { &undoButton, &redoButton, &setupA, &setupB, &copyAcross,
-                                          &previous, &presetName, &next, &loadSetup, &saveSetup, &aboutButton };
+                                          &previous, &presetName, &next, &loadSetup, &saveSetup,
+                                          &audioButton, &aboutButton };
 
     std::array<Slider, (size_t) numKnobs> knobs;
     std::array<Label,  (size_t) numKnobs> labels;

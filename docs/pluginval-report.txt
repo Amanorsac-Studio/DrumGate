@@ -1,5 +1,5 @@
 Started validating: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\Amanorsac Drum Gate.vst3
-Random seed: 0x511f443
+Random seed: 0x5acc332
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------

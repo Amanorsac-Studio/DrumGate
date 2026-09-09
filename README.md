@@ -10,7 +10,11 @@ Linear-phase frequency gating, an independent detector chain, variable lookahead
 
 Close your DAW. Run `Install.ps1` from the release folder in PowerShell, or copy the whole `Amanorsac Drum Gate.vst3` folder into `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio`, beside the rest of the suite. Rescan VST3 plugins in your DAW. If your DAW does not scan the per-user location, copy the bundle into `C:\Program Files\Common Files\VST3` with administrator permission. Insert **Amanorsac Drum Gate** on a mono or stereo audio track.
 
-A standalone executable is included for auditioning with your audio interface. Pick your device in its audio settings. Use headphones when a microphone input is enabled.
+## Standalone
+
+A standalone executable is included for auditioning with your audio interface. Its window is the plugin and a title bar, nothing else: JUCE's stock Options button and muted-input banner are replaced by a custom host window. Pick your device from the **Audio** button in the toolbar, which appears only in the standalone build. The chosen device and your current settings are remembered between runs.
+
+Audio input is live. Use headphones if your input is a microphone on the same machine as your speakers.
 
 ## Layout
 
