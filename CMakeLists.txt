@@ -8,6 +8,7 @@ set(JUCE_PATH "C:/JUCE" CACHE PATH "Location of the JUCE SDK")
 add_subdirectory("${JUCE_PATH}" JUCE)
 
 juce_add_plugin(DrumGate
+    VERSION ${PROJECT_VERSION}
     COMPANY_NAME "Amanorsac Studio"
     BUNDLE_ID studio.amanorsac.drumgate
     PLUGIN_MANUFACTURER_CODE Amnr

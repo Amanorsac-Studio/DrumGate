@@ -8,7 +8,11 @@ Linear-phase frequency gating, an independent detector chain, variable lookahead
 
 ## Install
 
-Close your DAW. Run `Install.ps1` from the release folder in PowerShell, or copy the whole `Amanorsac Drum Gate.vst3` folder into `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio`, beside the rest of the suite. Rescan VST3 plugins in your DAW. If your DAW does not scan the per-user location, copy the bundle into `C:\Program Files\Common Files\VST3` with administrator permission. Insert **Amanorsac Drum Gate** on a mono or stereo audio track.
+Close your DAW and run `Amanorsac Drum Gate 1.2.0 Setup.exe`. It installs per user, so it needs no administrator rights, and it registers an uninstall entry under Apps. The VST3 goes to `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio` and the standalone to `%LOCALAPPDATA%\Programs\Amanorsac Studio\Drum Gate`. Rescan VST3 plugins in your DAW and insert **Amanorsac Drum Gate** on a mono or stereo audio track.
+
+To install without the wizard, run it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
+
+If you would rather not use the installer, run `Install.ps1` from the release folder in PowerShell, or copy the whole `Amanorsac Drum Gate.vst3` folder into `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio`, beside the rest of the suite. Rescan VST3 plugins in your DAW. If your DAW does not scan the per-user location, copy the bundle into `C:\Program Files\Common Files\VST3` with administrator permission. Insert **Amanorsac Drum Gate** on a mono or stereo audio track.
 
 ## Standalone
 
@@ -84,6 +88,12 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 `GateDSP` runs the headless DSP suite. `GateIntegration` renders audio through the full processor, drives the editor, checks state recall across all presets and writes `docs/interface.png`.
+
+The installer is an Inno Setup 6 script. Populate `release/` first, then compile it. The setup executable lands in `dist/`.
+
+```powershell
+ISCC.exe Installer\DrumGate.iss
+```
 
 ## Research and design basis
 

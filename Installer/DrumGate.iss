@@ -1,0 +1,85 @@
+; Inno Setup script for Amanorsac Drum Gate.
+; Build with: ISCC.exe Installer\DrumGate.iss
+; Expects the packaged files in release\ beside this project.
+
+#define AppName      "Amanorsac Drum Gate"
+#define AppShortName "Drum Gate"
+#define AppVersion   "1.2.0"
+#define Publisher    "Amanorsac Studio"
+#define PluginBundle "Amanorsac Drum Gate.vst3"
+
+[Setup]
+AppId={{7B4C1E92-3F58-4A6D-9C11-4D72A0E5B310}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher={#Publisher}
+DefaultDirName={localappdata}\Programs\{#Publisher}\{#AppShortName}
+DefaultGroupName={#Publisher}
+DisableProgramGroupPage=yes
+DisableDirPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\dist
+OutputBaseFilename=Amanorsac Drum Gate {#AppVersion} Setup
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayName={#AppName} {#AppVersion}
+UninstallDisplayIcon={app}\{#AppName}.exe
+LicenseFile=License.txt
+SetupLogging=yes
+
+[Types]
+Name: "full";   Description: "VST3 plugin and standalone application"
+Name: "plugin"; Description: "VST3 plugin only"
+Name: "custom"; Description: "Custom"; Flags: iscustom
+
+[Components]
+Name: "vst3";       Description: "VST3 plugin";            Types: full plugin custom; Flags: fixed
+Name: "standalone"; Description: "Standalone application"; Types: full
+
+[Tasks]
+Name: "startmenu"; Description: "Create a Start Menu shortcut for the standalone application"; Components: standalone
+
+[Dirs]
+Name: "{localappdata}\Programs\Common\VST3\{#Publisher}"; Components: vst3
+
+[Files]
+; The VST3 is a bundle folder, so the whole tree goes across.
+Source: "..\release\{#PluginBundle}\*"; \
+    DestDir: "{localappdata}\Programs\Common\VST3\{#Publisher}\{#PluginBundle}"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs; Components: vst3
+
+Source: "..\release\{#AppName}.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: standalone
+
+Source: "..\release\README.md";       DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\THIRD_PARTY.md";  DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\docs\*";          DestDir: "{app}\docs";     Flags: ignoreversion recursesubdirs
+Source: "..\release\licenses\*";      DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
+
+[Icons]
+Name: "{group}\{#AppName}";      Filename: "{app}\{#AppName}.exe"; Components: standalone; Tasks: startmenu
+Name: "{group}\{#AppShortName} read me"; Filename: "{app}\README.md"; Tasks: startmenu
+
+[Run]
+Filename: "{app}\{#AppName}.exe"; Description: "Launch the standalone application"; \
+    Flags: nowait postinstall skipifsilent; Components: standalone
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\Programs\Common\VST3\{#Publisher}\{#PluginBundle}"
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Bundle: String;
+begin
+  if CurStep = ssInstall then
+  begin
+    // Remove any previous bundle so files dropped in a later version cannot linger.
+    Bundle := ExpandConstant('{localappdata}\Programs\Common\VST3\{#Publisher}\{#PluginBundle}');
+    if DirExists(Bundle) then
+      DelTree(Bundle, True, True, True);
+  end;
+end;
