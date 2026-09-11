@@ -37,7 +37,7 @@ This replaces the working name Drum Gate as of 1.3.0. Any existing store listing
 
 **Short, 30 words.** AFD Gate is a linear-phase gate that separates detection from action. Pick the band that opens the gate, pick the band that gets turned down, and clean up spill without touching the drum.
 
-**Medium, 70 words.** AFD Gate, the Amanorsac Frequency Dependent Gate, is a linear-phase gate for close-miked drums. Drag one band to choose what the detector listens to, and another to choose what actually gets attenuated, so a snare hit can open a gate that only cuts cymbal wash. A decibel-domain envelope keeps tails even, lookahead preserves transients, and a retrigger lockout stops buzz and wash from flapping the gate. VST3, AUv3 and standalone.
+**Medium, 70 words.** AFD Gate, the Amanorsac Frequency Dependent Gate, is a linear-phase gate for close-miked drums. Drag one band to choose what the detector listens to, and another to choose what actually gets attenuated, so a snare hit can open a gate that only cuts cymbal wash. A decibel-domain envelope keeps tails even, lookahead preserves transients, and a retrigger lockout stops buzz and wash from flapping the gate. VST3, Audio Unit and standalone, on Windows and macOS.
 
 **Long.** A gate is only as good as its decision. AFD Gate shows you that decision and lets you aim it.
 
@@ -75,7 +75,7 @@ Above the controls sits a working session toolbar: two independent setups for A/
 
 | | |
 |---|---|
-| Formats | VST3 and standalone on Windows x64. AUv3 and container app on iOS, compiling in CI but not yet released |
+| Formats | VST3 and standalone on Windows x64. AU, VST3 and standalone on macOS, universal |
 | Channels | Mono or linked stereo, with an optional stereo sidechain bus |
 | Latency | 128 samples of band-split group delay plus 5 ms, reported to the host |
 | Detector | Two-pole band-pass, 12 dB per octave each side, 20 Hz to 20 kHz |
@@ -118,12 +118,11 @@ Say these. They are all verified in `VALIDATION.md`:
 - Passes pluginval at strictness level 10 with no warnings
 - Runs at 44.1, 48, 96 and 192 kHz
 - Runs offline with no telemetry or activation
-- The iOS target compiles in CI and produces both the container app and the AUv3 extension
+- Builds universal on macOS, Apple Silicon and Intel, signed and notarised in CI
 
 Do not say these yet. Nothing supports them:
 
 - Any claim of compatibility with a named DAW. No third-party host has been tested.
-- That iOS is ready, shipping, or available. It compiles for the simulator and nothing more: never signed, never built for a device, never launched, never loaded by a host.
 - Any comparison to a competing product. No null test or listening test has been done.
 - Anything about App Store availability, pricing, or a release date.
 - "Studio tested", "used on records", or any endorsement.

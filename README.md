@@ -1,8 +1,8 @@
 # AFD Gate
 
-Amanorsac Frequency Dependent Gate. A gate for Windows, macOS and iOS. Version 1.3.0.
+Amanorsac Frequency Dependent Gate. A gate for Windows and macOS. Version 1.3.0.
 
-VST3 and standalone on Windows x64. Universal AU, VST3 and standalone on macOS. AUv3 and container app on iOS, compiling in CI on a macOS runner but not yet signed, run or released: see [iOS build](docs/IOS.md).
+VST3 and standalone on Windows x64. Universal AU, VST3 and standalone on macOS, built and signed in CI on a macOS runner.
 
 Linear-phase frequency gating, an independent detector chain, variable lookahead, a retrigger lockout and an external sidechain input. Built on JUCE 9.
 

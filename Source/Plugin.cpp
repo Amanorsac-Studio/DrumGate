@@ -1344,18 +1344,6 @@ public:
         setLookAndFeel (&skin);
         addAndMakeVisible (content);
 
-       #if JUCE_IOS
-        // The host owns the view size on iOS, so there is no corner resizer. Start
-        // from whatever the screen can show, within the range the layout survives.
-        setResizable (false, false);
-        int w = Content::baseWidth;
-        if (auto* display = Desktop::getInstance().getDisplays().getPrimaryDisplay())
-        {
-            const auto area = display->userArea;
-            w = jmin (area.getWidth(), (int) std::lround (area.getHeight() * aspect));
-        }
-        setSize (jlimit (minWidth, maxWidth, w), heightFor (jlimit (minWidth, maxWidth, w)));
-       #else
         setResizable (true, true);
         if (auto* c = getConstrainer())
         {
@@ -1364,7 +1352,6 @@ public:
         }
         const int w = jlimit (minWidth, maxWidth, p.editorWidth);
         setSize (w, heightFor (w));
-       #endif
     }
 
     ~Editor() override { setLookAndFeel (nullptr); }

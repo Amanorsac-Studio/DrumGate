@@ -152,7 +152,22 @@ jobs:
           rm -f app.p12 installer.p12
 
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
-          security find-identity -v
+
+          {
+            echo "### Signing identities"
+            echo '```'
+            security find-identity -v -p codesigning | sed 's/[0-9A-F]\{40\}/…/'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Fail here rather than deep inside the build, where the reason is buried.
+          if ! security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
+            echo "::error::No Developer ID Application identity in the keychain. MAC_CERT_P12 is not the Developer ID Application certificate."
+            exit 1
+          fi
+          if ! security find-identity -v | grep -q "Developer ID Installer"; then
+            echo "::error::No Developer ID Installer identity in the keychain. MAC_INSTALLER_P12 is not the Developer ID Installer certificate."
+            exit 1
+          fi
 
       - name: Configure and build, signing at build time
         if: steps.secrets.outputs.present == 'true'
@@ -165,7 +180,26 @@ jobs:
             -DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
             -DCMAKE_XCODE_ATTRIBUTE_OTHER_CODE_SIGN_FLAGS="--timestamp" \
             -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
-          cmake --build build --config Release
+
+          # Job logs need admin rights to read, so lift the real error into
+          # annotations, which are public.
+          set +e
+          cmake --build build --config Release 2>&1 | tee build.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" != "0" ]; then
+            grep -iE "error:|code ?sign|no identity|ambiguous|errSec" build.log \
+              | sed 's/[[:space:]]\{2,\}/ /g' | sort -u | head -n 12 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            {
+              echo "### Build tail"
+              echo '```'
+              tail -n 60 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::signed build failed with status $STATUS"
+            exit 1
+          fi
 
       - name: Verify signatures before troubling Apple
         if: steps.secrets.outputs.present == 'true'
@@ -221,14 +255,39 @@ jobs:
           STATUS=$(printf '%s' "$RESULT" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("status",""))')
           if [ "$STATUS" != "Accepted" ]; then
             ID=$(printf '%s' "$RESULT" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
-            xcrun notarytool log "$ID" --key asc.p8 --key-id "${{ secrets.ASC_KEY_ID }}" --issuer "${{ secrets.ASC_ISSUER_ID }}"
+            xcrun notarytool log "$ID" --key asc.p8 --key-id "${{ secrets.ASC_KEY_ID }}" --issuer "${{ secrets.ASC_ISSUER_ID }}" > notary.json || true
+            {
+              echo "### Notarisation log"
+              echo '```'
+              cat notary.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            # Apple's reasons are the only useful part, and the log is not public.
+            python3 - <<'PY' || true
+import json
+try:
+    data = json.load(open('notary.json'))
+except Exception as exc:
+    print(f"::error::could not read the notarisation log: {exc}")
+else:
+    print(f"::error::Apple said {data.get('statusSummary', data.get('status', 'unknown'))}")
+    for issue in (data.get('issues') or [])[:10]:
+        print("::error::{} | {} | {}".format(issue.get('severity'), issue.get('path'), issue.get('message')))
+PY
+            rm -f asc.p8
             echo "::error::notarisation returned $STATUS"
             exit 1
           fi
 
           xcrun stapler staple "$PKG"
           xcrun stapler validate "$PKG"
-          spctl --assess -vv --type install "$PKG"
+          {
+            echo "### Gatekeeper verdict"
+            echo '```'
+            spctl --assess -vv --type install "$PKG" 2>&1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          spctl --assess --type install "$PKG"
           rm -f asc.p8
 
       - name: Upload installer
