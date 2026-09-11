@@ -43,6 +43,10 @@ juce_add_plugin(DrumGate
     AU_MAIN_TYPE kAudioUnitType_Effect
     AU_SANDBOX_SAFE TRUE
     # iOS and macOS only; ignored elsewhere.
+    # The hardened runtime is required for notarisation, and the audio-input
+    # entitlement is required because the standalone opens a capture device.
+    HARDENED_RUNTIME_ENABLED TRUE
+    HARDENED_RUNTIME_OPTIONS "com.apple.security.device.audio-input"
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Drum Gate needs audio input so it can gate a live source."
     REQUIRES_FULL_SCREEN TRUE

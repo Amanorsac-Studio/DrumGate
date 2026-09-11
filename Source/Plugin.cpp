@@ -1025,9 +1025,17 @@ private:
         modified = changed;
     }
 
+    // Company data-path convention: Documents/Amanorsac Studio/<Product>/
+    static File setupFolder()
+    {
+        return File::getSpecialLocation (File::userDocumentsDirectory)
+                   .getChildFile ("Amanorsac Studio")
+                   .getChildFile ("Drum Gate");
+    }
+
     void writeSetupFile()
     {
-        auto folder = File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Amanorsac Drum Gate");
+        auto folder = setupFolder();
         folder.createDirectory();
         chooser = std::make_unique<FileChooser> ("Save setup", folder.getChildFile ("Setup.dgset"), "*.dgset");
         chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles
@@ -1046,7 +1054,7 @@ private:
 
     void openSetupFile()
     {
-        auto folder = File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Amanorsac Drum Gate");
+        auto folder = setupFolder();
         chooser = std::make_unique<FileChooser> ("Load setup", folder, "*.dgset");
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
                               [this] (const FileChooser& fc)

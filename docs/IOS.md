@@ -38,23 +38,22 @@ For the simulator, add `-DCMAKE_OSX_SYSROOT=iphonesimulator` and build with `COD
 
 ### Required secrets
 
-Set these at the organisation or repository level. The workflow reads exactly these names; if your org uses different ones, change the `secrets.*` references in the workflow to match.
+These are the company-wide names from `05_AMANORSAC_MACOS_SIGNING_STANDARD` §3. Organisation visibility must be **All repositories**: "Private repositories" hides them from a public repo, where they resolve to empty strings and signing skips silently.
 
 | Secret | Contents |
 |---|---|
-| `APPLE_CERTIFICATE_P12` | Base64 of the Apple Distribution or Development `.p12` |
-| `APPLE_CERTIFICATE_PASSWORD` | Password for that `.p12` |
-| `APPLE_TEAM_ID` | Ten-character Apple Developer team identifier |
-| `APPLE_PROVISIONING_PROFILE_APP` | Base64 of the container app's `.mobileprovision` |
-| `APPLE_PROVISIONING_PROFILE_AUV3` | Base64 of the AUv3 extension's profile, if you use explicit profiles |
+| `MAC_CERT_P12` | Base64 of the Developer ID Application `.p12` |
+| `MAC_CERT_PASSWORD` | Password for that `.p12` |
+| `APPLE_TEAM_ID` | `SGQVTNFK4Q` |
+| `ASC_KEY_P8` | The App Store Connect `AuthKey_XXXXXXXX.p8`, raw text or base64 |
+| `ASC_KEY_ID` | The `XXXXXXXX` from that filename |
+| `ASC_ISSUER_ID` | UUID from App Store Connect, Users and Access, Integrations |
 
-Encode a file for the secret box with:
+There are no iOS provisioning profiles in the company certificate store, so the device job does not import one. It signs with automatic provisioning and lets Xcode create the profiles through the App Store Connect key, which requires the App IDs to be creatable under the team.
 
-```bash
-base64 -i Certificates.p12 | pbcopy
-```
+An optional repository variable `IOS_EXPORT_METHOD` selects the export type. It defaults to `development`; use `app-store` for TestFlight or `ad-hoc` for direct distribution.
 
-An optional repository variable `EXPORT_METHOD` selects the export type. It defaults to `development`; use `app-store` for TestFlight or `ad-hoc` for direct distribution.
+A caveat worth stating: the certificate inventory in standard 05 is a macOS set. `developerID_application` signs Mac software for direct distribution and is not an iOS signing identity. If the device job fails on identity matching, the team needs an Apple Development or Apple Distribution certificate for iOS, and `MAC_CERT_P12` should be replaced with that in this workflow only.
 
 ### Bundle identifiers
 
