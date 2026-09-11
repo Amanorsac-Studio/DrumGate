@@ -2,7 +2,7 @@
 
 A drum gate for Windows and iOS. Version 1.2.0.
 
-VST3 and standalone on Windows x64. AUv3 and container app on iOS, built in CI on a macOS runner and not yet verified: see [iOS build](docs/IOS.md).
+VST3 and standalone on Windows x64. AUv3 and container app on iOS, compiling in CI on a macOS runner but not yet signed, run or released: see [iOS build](docs/IOS.md).
 
 Linear-phase frequency gating, an independent detector chain, variable lookahead, a retrigger lockout and an external sidechain input. Built on JUCE 9.
 

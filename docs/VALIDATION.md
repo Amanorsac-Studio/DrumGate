@@ -39,13 +39,16 @@ Both are registered with CTest and pass.
 
 **pluginval** 1.x, strictness level 10, in-process, against the built VST3 bundle: SUCCESS with no warnings or errors. It covers cold and warm open, plugin info, editor open and close, audio processing at 44100, 48000 and 96000 Hz across block sizes 64 to 1024, non-blocking and denormal checks, automation, editor automation, automatable parameters, background-thread state restore, parameter thread safety, bus enumeration and reconfiguration, and parameter fuzzing. Full log in `pluginval-report.txt`. The Steinberg VST3 validator itself was not supplied to pluginval and was skipped.
 
+**iOS**, GitHub Actions run 34614128033 on a macOS 15 runner with Xcode. The iOS target configures with CMake and compiles for the iOS Simulator, arm64, unsigned. The job fails unless both bundles exist, and it passed: the container app and the AUv3 extension are both produced. The simulator build is uploaded as a 6.7 MB artifact. The DSP suite also compiles with clang on macOS and passes there.
+
 **Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.2.0.
 
 ## What was not run
 
 - No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
 - The standalone executable was launched and its window captured, but it was not driven through a real audio interface with signal.
-- The iOS target has never been compiled. The CMake changes, the editor sizing path and the GitHub Actions workflow are all unverified; the simulator job exists to prove or disprove them. Nothing has run on a device or in an iOS host.
+- The iOS build has never been signed or built for a real device. The signing secrets are not visible to the repository under the expected names, so the device job skips and no .ipa exists.
+- Nothing iOS has been launched. The app has not run on a device or in the simulator, the AUv3 has never been loaded by a host, and the iOS editor sizing path has never been seen on screen.
 - No macOS, Linux, AU, AAX or 32-bit build exists.
 - The bundle is unsigned. Windows SmartScreen may warn on first use.
 - No listening test, null test against another gate, or measured impulse response is included in this record.

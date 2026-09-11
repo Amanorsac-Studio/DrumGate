@@ -60,8 +60,12 @@ An optional repository variable `EXPORT_METHOD` selects the export type. It defa
 
 The container app is `studio.amanorsac.drumgate`. JUCE derives the extension identifier from it, so the App IDs you register must cover both the app and its `.AUv3AppExtension` child. A wildcard App ID of `studio.amanorsac.*` covers both.
 
-## Not yet verified
+## What is verified
 
-The iOS target has never been compiled. No macOS machine was available while it was written, so the CMake changes, the editor sizing path and the workflow are all unproven. The simulator job is there to prove or disprove them on the first push. Expect the first run to need corrections.
+The simulator job passed on a macOS 15 runner. The iOS target configures, compiles for the simulator on arm64, and produces both the container app and the AUv3 extension. The job fails if either bundle is missing, so the green check means they exist. The DSP suite also compiles and passes with clang on macOS.
 
-Nothing has been tested on a device, in a host, or against the App Store review guidelines.
+## What is not
+
+No device build exists. The signing secrets are not visible to this repository under the names above, so the device job skips itself and no `.ipa` has ever been produced.
+
+Nothing has been launched. The app has not run on a device or in the simulator, the AUv3 has not been loaded by a host, and the iOS editor sizing path has never been seen on screen. It compiles; that is all that is known. Nothing has been checked against the App Store review guidelines.
