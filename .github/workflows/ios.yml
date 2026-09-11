@@ -57,8 +57,24 @@ jobs:
             -sdk iphonesimulator \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
-      - name: List products
-        run: find build-ios/DrumGate_artefacts -maxdepth 3 -name "*.app" -o -maxdepth 3 -name "*.appex" | sort
+      # A green job is not proof on its own: a `find` that matches nothing still
+      # exits clean. Fail loudly unless both bundles exist.
+      - name: Check products
+        run: |
+          set -e
+          find build-ios/DrumGate_artefacts \( -name "*.app" -o -name "*.appex" \) -print | sort | tee products.txt
+          test -s products.txt || { echo "::error::no .app or .appex was produced"; exit 1; }
+          grep -q '\.app$'  products.txt || { echo "::error::the container app is missing"; exit 1; }
+          grep -q '\.appex$' products.txt || { echo "::error::the AUv3 extension is missing"; exit 1; }
+
+      - name: Upload simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrumGate-iOS-Simulator
+          path: |
+            build-ios/DrumGate_artefacts/**/*.app
+            products.txt
+          if-no-files-found: error
 
   device:
     name: Signed device build
@@ -73,11 +89,24 @@ jobs:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # Reports only whether each secret is non-empty. No value is ever printed.
+          report () { if [ -n "$2" ]; then echo "  $1: set"; else echo "  $1: MISSING"; fi; }
+          {
+            echo "### Signing secret visibility"
+            echo '```'
+            report APPLE_CERTIFICATE_P12           "$CERT"
+            report APPLE_CERTIFICATE_PASSWORD      "${{ secrets.APPLE_CERTIFICATE_PASSWORD }}"
+            report APPLE_TEAM_ID                   "$TEAM"
+            report APPLE_PROVISIONING_PROFILE_APP  "${{ secrets.APPLE_PROVISIONING_PROFILE_APP }}"
+            report APPLE_PROVISIONING_PROFILE_AUV3 "${{ secrets.APPLE_PROVISIONING_PROFILE_AUV3 }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
           if [ -n "$CERT" ] && [ -n "$TEAM" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Signing secrets not set, skipping the device build."
+            echo "::notice::Signing secrets are not visible to this repository under the expected names, so the device build was skipped. See the job summary for which ones are missing."
           fi
 
       - name: Select Xcode
