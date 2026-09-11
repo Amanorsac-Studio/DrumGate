@@ -55,6 +55,9 @@ public:
     std::atomic<float> detector { -100 }, reduction { 0 }, input { -100 }, output { -100 };
     int editorWidth = 1180, presetIndex = 0, currentSetup = 0;
     std::vector<float> setups[2];
+    // What the current preset looked like when it was loaded, so the editor can
+    // mark the name as edited. Lives here so it survives the editor closing.
+    std::vector<float> presetSnapshot;
 
     static String formatValue (const String& unit, float v)
     {
@@ -91,7 +94,7 @@ public:
     {
         gate.reset (48000);
         setLatencySamples (gate.latencySamples());
-        setups[0] = setups[1] = captureParameters();
+        setups[0] = setups[1] = presetSnapshot = captureParameters();
     }
 
     const String getName() const override                 { return "Amanorsac Drum Gate"; }
@@ -194,6 +197,7 @@ public:
             default: break;
         }
         presetIndex = jlimit (0, numPresets - 1, n);
+        presetSnapshot = captureParameters();
     }
 
     void processBlock (AudioBuffer<float>& buffer, MidiBuffer&) override
@@ -268,6 +272,7 @@ public:
         xml->setAttribute ("currentSetup", currentSetup);
         xml->setAttribute ("setupA", pack (setups[0]));
         xml->setAttribute ("setupB", pack (setups[1]));
+        xml->setAttribute ("presetSnapshot", pack (presetSnapshot));
         copyXmlToBinary (*xml, b);
     }
 
@@ -287,9 +292,11 @@ public:
 
         auto a = unpack (xml.getStringAttribute ("setupA"));
         auto b = unpack (xml.getStringAttribute ("setupB"));
+        auto snapshot = unpack (xml.getStringAttribute ("presetSnapshot"));
         const auto live = captureParameters();
         setups[0] = a.size() == live.size() ? a : live;
         setups[1] = b.size() == live.size() ? b : live;
+        presetSnapshot = snapshot.size() == live.size() ? snapshot : live;
         undo.clearUndoHistory();
     }
 };
@@ -986,14 +993,12 @@ private:
         audioButton.onClick = [this] { showAudioSettings(); };
         aboutButton.onClick = [this] { showAbout(); };
 
-        presetSnapshot = p.captureParameters();
         refreshPresetName();
     }
 
     void loadPreset (int n)
     {
         p.preset (n);
-        presetSnapshot = p.captureParameters();
         refreshPresetName();
     }
 
@@ -1011,9 +1016,9 @@ private:
     void refreshPresetName()
     {
         const auto live = p.captureParameters();
-        bool changed = live.size() != presetSnapshot.size();
+        bool changed = live.size() != p.presetSnapshot.size();
         for (size_t i = 0; ! changed && i < live.size(); ++i)
-            changed = std::abs (live[i] - presetSnapshot[i]) > 1.0e-5f;
+            changed = std::abs (live[i] - p.presetSnapshot[i]) > 1.0e-5f;
 
         const String wanted = String (presetNames[p.presetIndex]) + (changed ? "  *" : "");
         if (wanted != presetName.getButtonText()) presetName.setButtonText (wanted);
@@ -1052,7 +1057,6 @@ private:
                                       if (xml->hasTagName (p.state.state.getType()))
                                       {
                                           p.restoreFrom (*xml);
-                                          presetSnapshot = p.captureParameters();
                                           refreshPresetName();
                                       }
                               });
@@ -1312,7 +1316,6 @@ private:
                             "what gets turned down, in frequency mode", Palette::warm };
 
     std::unique_ptr<FileChooser> chooser;
-    std::vector<float> presetSnapshot;
     bool modified = false;
     int transactionTicks = 0;
 
@@ -1325,18 +1328,35 @@ private:
 class Editor : public AudioProcessorEditor
 {
 public:
+    static constexpr double aspect = (double) Content::baseWidth / (double) Content::baseHeight;
+    static int heightFor (int w) { return (int) std::lround (w / aspect); }
+
     explicit Editor (Processor& proc) : AudioProcessorEditor (proc), p (proc), content (proc, skin)
     {
         setLookAndFeel (&skin);
         addAndMakeVisible (content);
+
+       #if JUCE_IOS
+        // The host owns the view size on iOS, so there is no corner resizer. Start
+        // from whatever the screen can show, within the range the layout survives.
+        setResizable (false, false);
+        int w = Content::baseWidth;
+        if (auto* display = Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        {
+            const auto area = display->userArea;
+            w = jmin (area.getWidth(), (int) std::lround (area.getHeight() * aspect));
+        }
+        setSize (jlimit (minWidth, maxWidth, w), heightFor (jlimit (minWidth, maxWidth, w)));
+       #else
         setResizable (true, true);
         if (auto* c = getConstrainer())
         {
-            c->setFixedAspectRatio ((double) Content::baseWidth / (double) Content::baseHeight);
-            c->setSizeLimits (944, 616, 1770, 1155);
+            c->setFixedAspectRatio (aspect);
+            c->setSizeLimits (minWidth, heightFor (minWidth), maxWidth, heightFor (maxWidth));
         }
-        const int w = jlimit (944, 1770, p.editorWidth);
-        setSize (w, (int) std::lround (w * (double) Content::baseHeight / (double) Content::baseWidth));
+        const int w = jlimit (minWidth, maxWidth, p.editorWidth);
+        setSize (w, heightFor (w));
+       #endif
     }
 
     ~Editor() override { setLookAndFeel (nullptr); }
@@ -1354,6 +1374,12 @@ public:
     void refreshMeters() { content.timerCallback(); }
 
 private:
+   #if JUCE_IOS
+    static constexpr int minWidth = 640, maxWidth = 1770;
+   #else
+    static constexpr int minWidth = 944, maxWidth = 1770;
+   #endif
+
     Processor& p;
     Skin skin;
     Content content;

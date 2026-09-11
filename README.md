@@ -1,8 +1,12 @@
 # Amanorsac Drum Gate
 
-A native Windows x64 VST3 and standalone drum gate. Version 1.2.0.
+A drum gate for Windows and iOS. Version 1.2.0.
+
+VST3 and standalone on Windows x64. AUv3 and container app on iOS, built in CI on a macOS runner and not yet verified: see [iOS build](docs/IOS.md).
 
 Linear-phase frequency gating, an independent detector chain, variable lookahead, a retrigger lockout and an external sidechain input. Built on JUCE 9.
+
+Copy and images for a listing or release post are in the [marketing kit](docs/MARKETING.md).
 
 ![Interface](docs/interface.png)
 
@@ -88,6 +92,13 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 `GateDSP` runs the headless DSP suite. `GateIntegration` renders audio through the full processor, drives the editor, checks state recall across all presets and writes `docs/interface.png`.
+
+The same tool regenerates every marketing image from the built plugin. Re-run both after an interface change.
+
+```powershell
+build\GateValidation_artefacts\Release\GateValidation.exe --shots docs\marketing
+build\GateValidation_artefacts\Release\GateValidation.exe --boards docs\marketing
+```
 
 The installer is an Inno Setup 6 script. Populate `release/` first, then compile it. The setup executable lands in `dist/`.
 

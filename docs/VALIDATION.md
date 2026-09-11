@@ -45,6 +45,8 @@ Both are registered with CTest and pass.
 
 - No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
 - The standalone executable was launched and its window captured, but it was not driven through a real audio interface with signal.
+- The iOS target has never been compiled. The CMake changes, the editor sizing path and the GitHub Actions workflow are all unverified; the simulator job exists to prove or disprove them. Nothing has run on a device or in an iOS host.
 - No macOS, Linux, AU, AAX or 32-bit build exists.
 - The bundle is unsigned. Windows SmartScreen may warn on first use.
 - No listening test, null test against another gate, or measured impulse response is included in this record.
+- Marketing images in `marketing/` are rendered from the built plugin, not mocked up, but no claim in `MARKETING.md` beyond the verified list has been tested.
