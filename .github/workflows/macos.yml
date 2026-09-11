@@ -64,19 +64,10 @@ jobs:
           grep -q '\.app$'       products.txt || { echo "::error::standalone missing"; exit 1; }
           lipo -archs "build/DrumGate_artefacts/Release/VST3/${PRODUCT}.vst3/Contents/MacOS/${PRODUCT}"
 
-      # Unsigned, so a Mac will warn on first open, but it is a real build you
-      # can install and load. Skipped on a tag, where the signed .pkg is the
-      # artifact that matters and an unsigned copy beside it only confuses.
-      - name: Upload unsigned macOS build
-        if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
-        with:
-          name: AFDGate-macOS-unsigned
-          path: |
-            build/DrumGate_artefacts/Release/VST3/*.vst3
-            build/DrumGate_artefacts/Release/AU/*.component
-            build/DrumGate_artefacts/Release/Standalone/*.app
-          if-no-files-found: error
+      # No artifact from this job on purpose. Its value is catching a broken
+      # macOS build on every push; a downloadable unsigned copy sitting beside
+      # the signed release only invites someone to ship the wrong one. Builds
+      # you can install come from a tag, signed and notarised.
 
   release:
     name: Signed, notarised installer
