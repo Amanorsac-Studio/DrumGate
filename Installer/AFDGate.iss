@@ -1,10 +1,10 @@
-; Inno Setup script for Amanorsac Drum Gate.
-; Build with: ISCC.exe Installer\DrumGate.iss
+; Inno Setup script for AFD Gate.
+; Build with: ISCC.exe Installer\AFDGate.iss
 ; Expects the packaged files in release\ beside this project.
 
 #define AppName      "AFD Gate"
 #define AppShortName "AFD Gate"
-#define AppVersion   "1.3.0"
+#define AppVersion   "1.0.0"
 #define Publisher    "Amanorsac Studio"
 #define PluginBundle "AFD Gate.vst3"
 
@@ -19,7 +19,7 @@ DefaultDirName={localappdata}\Programs\{#Publisher}\{#AppShortName}
 DefaultGroupName={#Publisher}
 DisableProgramGroupPage=yes
 DisableDirPage=yes
-; The product was renamed at 1.3.0. Without this, an upgrade would reuse the old
+; The product was renamed during development. Without this, an upgrade reuses the old
 ; "Drum Gate" directory recorded against the same AppId.
 UsePreviousAppDir=no
 PrivilegesRequired=lowest
@@ -86,7 +86,7 @@ begin
     if DirExists(Bundle) then
       DelTree(Bundle, True, True, True);
 
-    // The product was called Amanorsac Drum Gate up to 1.2.0. Remove that bundle
+    // Earlier development builds were called Amanorsac Drum Gate. Remove that bundle
     // too, or a DAW scan finds both and lists the plugin twice.
     Bundle := ExpandConstant('{localappdata}\Programs\Common\VST3\{#Publisher}\Amanorsac Drum Gate.vst3');
     if DirExists(Bundle) then

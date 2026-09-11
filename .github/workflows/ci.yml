@@ -1,0 +1,93 @@
+name: CI
+
+# Builds and tests on both platforms for every push. No artifacts: installable
+# builds come from a version tag, through the Release workflow, signed where
+# signing is possible. An unsigned build sitting next to a signed release is an
+# invitation to ship the wrong one.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_VERSION: "9.0.0"
+  PRODUCT: "AFD Gate"
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        id: juce-cache
+        uses: actions/cache@v4
+        with:
+          path: JUCE
+          key: juce-windows-${{ env.JUCE_VERSION }}
+
+      - name: Fetch JUCE
+        if: steps.juce-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git JUCE
+
+      - name: Configure and build
+        shell: bash
+        run: |
+          cmake -S . -B build -A x64 -DJUCE_PATH=JUCE
+          cmake --build build --config Release --parallel 4
+
+      - name: Test
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Check products
+        shell: bash
+        run: |
+          set -e
+          ART="build/DrumGate_artefacts/Release"
+          test -d "$ART/VST3/$PRODUCT.vst3"  || { echo "::error::VST3 missing"; exit 1; }
+          test -f "$ART/Standalone/$PRODUCT.exe" || { echo "::error::standalone missing"; exit 1; }
+
+  macos:
+    name: macOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -switch /Applications/Xcode.app
+
+      - name: Cache JUCE
+        id: juce-cache
+        uses: actions/cache@v4
+        with:
+          path: JUCE
+          key: juce-${{ env.JUCE_VERSION }}
+
+      - name: Fetch JUCE
+        if: steps.juce-cache.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git JUCE
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DJUCE_PATH=JUCE
+          cmake --build build --config Release -- \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Check products
+        run: |
+          set -e
+          ART=build/DrumGate_artefacts/Release
+          test -d "$ART/VST3/$PRODUCT.vst3"      || { echo "::error::VST3 missing"; exit 1; }
+          test -d "$ART/AU/$PRODUCT.component"   || { echo "::error::AU missing"; exit 1; }
+          test -d "$ART/Standalone/$PRODUCT.app" || { echo "::error::standalone missing"; exit 1; }
+          lipo -archs "$ART/VST3/$PRODUCT.vst3/Contents/MacOS/$PRODUCT"

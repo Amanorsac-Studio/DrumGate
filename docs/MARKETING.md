@@ -1,6 +1,6 @@
 # AFD Gate — marketing kit
 
-Amanorsac Frequency Dependent Gate. Version 1.3.0. Everything here is copy you can lift directly. Image files are in `docs/marketing/`.
+Amanorsac Frequency Dependent Gate. Version 1.0.0. Everything here is copy you can lift directly. Image files are in `docs/marketing/`.
 
 ![Hero](marketing/hero.png)
 
@@ -24,7 +24,7 @@ AFD Gate splits the two decisions apart. One band decides **when** the gate open
 
 The short form leads because that is what a buyer scans in a DAW plugin list, and it matches the rest of the suite, which carries no company prefix. Expand it once, high up, so the acronym is never unexplained. Do not write "the AFD Gate" or "AFDGate".
 
-This replaces the working name Drum Gate as of 1.3.0. Any existing store listing, artwork or URL under the old name needs updating, or a buyer sees two names for one product.
+This replaces the working name Drum Gate. Any existing store listing, artwork or URL under the old name needs updating, or a buyer sees two names for one product.
 
 ## Taglines
 

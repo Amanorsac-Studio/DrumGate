@@ -769,7 +769,7 @@ public:
         g.drawText ("AMANORSAC FREQUENCY DEPENDENT GATE", 266, 78, 300, 16, Justification::topLeft);
         g.setColour (Palette::accent);
         g.setFont (Font (FontOptions (mono).withHeight (11.5f)));
-        g.drawText ("VERSION 1.3.0", 266, 98, 300, 16, Justification::topLeft);
+        g.drawText ("VERSION 1.0.0", 266, 98, 300, 16, Justification::topLeft);
 
         rule (g, 152);
 

@@ -1,6 +1,6 @@
 # AFD Gate
 
-Amanorsac Frequency Dependent Gate. A gate for Windows and macOS. Version 1.3.0.
+Amanorsac Frequency Dependent Gate. A gate for Windows and macOS. Version 1.0.0.
 
 VST3 and standalone on Windows x64. Universal AU, VST3 and standalone on macOS, built and signed in CI on a macOS runner.
 
@@ -12,7 +12,7 @@ Copy and images for a listing or release post are in the [marketing kit](docs/MA
 
 ## Install
 
-Close your DAW and run `AFD Gate 1.3.0 Setup.exe`. It installs per user, so it needs no administrator rights, and it registers an uninstall entry under Apps. The VST3 goes to `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio` and the standalone to `%LOCALAPPDATA%\Programs\Amanorsac Studio\AFD Gate`. Rescan VST3 plugins in your DAW and insert **AFD Gate** on a mono or stereo audio track.
+Close your DAW and run `AFD Gate 1.0.0 Setup.exe`. It installs per user, so it needs no administrator rights, and it registers an uninstall entry under Apps. The VST3 goes to `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio` and the standalone to `%LOCALAPPDATA%\Programs\Amanorsac Studio\AFD Gate`. Rescan VST3 plugins in your DAW and insert **AFD Gate** on a mono or stereo audio track.
 
 To install without the wizard, run it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
 
