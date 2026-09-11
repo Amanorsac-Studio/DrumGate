@@ -263,17 +263,9 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             # Apple's reasons are the only useful part, and the log is not public.
-            python3 - <<'PY' || true
-import json
-try:
-    data = json.load(open('notary.json'))
-except Exception as exc:
-    print(f"::error::could not read the notarisation log: {exc}")
-else:
-    print(f"::error::Apple said {data.get('statusSummary', data.get('status', 'unknown'))}")
-    for issue in (data.get('issues') or [])[:10]:
-        print("::error::{} | {} | {}".format(issue.get('severity'), issue.get('path'), issue.get('message')))
-PY
+            # One line on purpose: a heredoc body at column zero would end the
+            # YAML block scalar and break the whole workflow file.
+            python3 -c "import json;d=json.load(open('notary.json'));print('::error::Apple said '+str(d.get('statusSummary', d.get('status','unknown'))));[print('::error::%s | %s | %s' % (i.get('severity'), i.get('path'), i.get('message'))) for i in (d.get('issues') or [])[:10]]" || true
             rm -f asc.p8
             echo "::error::notarisation returned $STATUS"
             exit 1

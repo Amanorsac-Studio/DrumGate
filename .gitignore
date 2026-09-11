@@ -3,3 +3,4 @@ release/
 *.user
 tools/
 dist/
+node_modules/

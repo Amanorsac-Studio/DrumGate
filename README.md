@@ -100,6 +100,13 @@ build\GateValidation_artefacts\Release\GateValidation.exe --shots docs\marketing
 build\GateValidation_artefacts\Release\GateValidation.exe --boards docs\marketing
 ```
 
+Workflow files are checked before pushing, because GitHub degrades an unparseable one silently: the run appears under the file path rather than the workflow name, and a tag push can produce no run at all.
+
+```powershell
+npm install js-yaml
+node Tools\validate-workflows.js
+```
+
 The installer is an Inno Setup 6 script. Populate `release/` first, then compile it. The setup executable lands in `dist/`.
 
 ```powershell
