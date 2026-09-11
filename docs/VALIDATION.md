@@ -47,7 +47,7 @@ Both are registered with CTest and pass.
 
 - No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
 - The standalone executable was launched and its window captured, but it was not driven through a real audio interface with signal.
-- The iOS build has never been signed or built for a real device. The signing secrets are not visible to the repository under the expected names, so the device job skips and no .ipa exists.
+- The iOS build has never been signed or built for a real device. Signing needs an Apple Distribution certificate, which is not yet in a GitHub secret, and the team has no registered devices, so no .ipa exists.
 - Nothing iOS has been launched. The app has not run on a device or in the simulator, the AUv3 has never been loaded by a host, and the iOS editor sizing path has never been seen on screen.
 - No macOS, Linux, AU, AAX or 32-bit build exists.
 - The bundle is unsigned. Windows SmartScreen may warn on first use.

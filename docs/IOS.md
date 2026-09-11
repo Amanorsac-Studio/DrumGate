@@ -42,22 +42,61 @@ These are the company-wide names from `05_AMANORSAC_MACOS_SIGNING_STANDARD` §3.
 
 | Secret | Contents |
 |---|---|
-| `MAC_CERT_P12` | Base64 of the Developer ID Application `.p12` |
-| `MAC_CERT_PASSWORD` | Password for that `.p12` |
+| `APPLE_DISTRIBUTION_P12` | Base64 of the **Apple Distribution** `.p12`, see below |
+| `APPLE_DISTRIBUTION_PASSWORD` | Password for that `.p12` |
 | `APPLE_TEAM_ID` | `SGQVTNFK4Q` |
 | `ASC_KEY_P8` | The App Store Connect `AuthKey_XXXXXXXX.p8`, raw text or base64 |
 | `ASC_KEY_ID` | The `XXXXXXXX` from that filename |
 | `ASC_ISSUER_ID` | UUID from App Store Connect, Users and Access, Integrations |
 
-There are no iOS provisioning profiles in the company certificate store, so the device job does not import one. It signs with automatic provisioning and lets Xcode create the profiles through the App Store Connect key, which requires the App IDs to be creatable under the team.
+The last four already exist at organisation level. Only the first two are new.
 
-An optional repository variable `IOS_EXPORT_METHOD` selects the export type. It defaults to `development`; use `app-store` for TestFlight or `ad-hoc` for direct distribution.
+## The one thing still blocking a device build
 
-A caveat worth stating: the certificate inventory in standard 05 is a macOS set. `developerID_application` signs Mac software for direct distribution and is not an iOS signing identity. If the device job fails on identity matching, the team needs an Apple Development or Apple Distribution certificate for iOS, and `MAC_CERT_P12` should be replaced with that in this workflow only.
+A signed run failed twice and the annotations named both causes exactly.
 
-### Bundle identifiers
+**`MAC_CERT_P12` cannot sign an iOS archive.** It holds the Developer ID Application certificate, which signs Mac software for direct distribution. Xcode will not use it for iOS.
 
-The container app is `studio.amanorsac.drumgate`. JUCE derives the extension identifier from it, so the App IDs you register must cover both the app and its `.AUv3AppExtension` child. A wildcard App ID of `studio.amanorsac.*` covers both.
+**The team has no registered devices**, so Xcode cannot generate a development provisioning profile at all:
+
+> Communication with Apple failed: Your team has no devices from which to generate a provisioning profile.
+
+Both point at the same answer. Archive and export **App Store style**, which needs no device UDIDs, using the **Apple Distribution** certificate. That certificate already exists as `distribution-cert.pem` in the company security folder; it is simply not in a GitHub secret yet.
+
+Build it into a `.p12` with the exact command from `05_AMANORSAC_MACOS_SIGNING_STANDARD` §2, keeping every flag, because macOS rejects OpenSSL 3's default MAC:
+
+```bash
+openssl pkcs12 -export -legacy \
+  -macalg sha1 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES \
+  -inkey key.pem \
+  -in distribution-cert.pem \
+  -certfile intermediate.pem \
+  -name "Apple Distribution: Stephen Amanor Sackey (SGQVTNFK4Q)" \
+  -out appleDistribution.p12 \
+  -passout "pass:THEPASSWORD"
+
+openssl pkcs12 -legacy -in appleDistribution.p12 -passin "pass:THEPASSWORD" -info -nokeys 2>&1 >/dev/null | grep MAC
+# must print: MAC: sha1, Iteration 2048
+
+base64 -w0 appleDistribution.p12 > appleDistribution.b64
+```
+
+Paste the **contents** of the `.b64` file into `APPLE_DISTRIBUTION_P12`, never the filename, and the password into `APPLE_DISTRIBUTION_PASSWORD`. Set organisation visibility to **All repositories**; "Private repositories" hides secrets from a public repo, where they resolve to empty strings and signing skips silently.
+
+Until that secret exists the device job skips itself with a notice and costs nothing.
+
+An optional repository variable `IOS_EXPORT_METHOD` overrides the export type. It defaults to `app-store`; use `ad-hoc` or `development` only once devices are registered.
+
+## Bundle identifiers
+
+Automatic provisioning must be able to create two App IDs under the team:
+
+| Target | Identifier |
+|---|---|
+| Container app | `studio.amanorsac.drumgate` |
+| AUv3 extension | `studio.amanorsac.drumgate.drumgateAUv3` |
+
+Both names come from a real build log, not a guess. If automatic creation is restricted for the team, register them by hand first, or register a wildcard `studio.amanorsac.*`.
 
 ## What is verified
 

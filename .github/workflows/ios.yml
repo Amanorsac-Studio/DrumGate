@@ -5,10 +5,12 @@ name: iOS
 # The simulator job needs no secrets and runs on every push, so a broken iOS
 # build is caught immediately. The device job signs and packages an .ipa.
 #
-# Secret names follow 05_AMANORSAC_MACOS_SIGNING_STANDARD §3. There are no iOS
-# provisioning profiles in the company store, so the device job lets Xcode
-# create them through the App Store Connect API key rather than importing a
-# .mobileprovision. That requires the App IDs to be creatable under the team.
+# Signing needs an Apple Distribution certificate, not the Developer ID one in
+# MAC_CERT_P12: Developer ID signs Mac software and Xcode refuses it for an iOS
+# archive. The team also has no registered devices, so a development profile
+# cannot be generated at all. Both point at the same answer: archive and export
+# App Store style, which needs no device UDIDs, and let Xcode create the profiles
+# through the App Store Connect key. See docs/IOS.md.
 
 on:
   push:
@@ -92,7 +94,7 @@ jobs:
       - name: Check for signing secrets
         id: secrets
         env:
-          CERT: ${{ secrets.MAC_CERT_P12 }}
+          CERT: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -101,12 +103,12 @@ jobs:
           {
             echo "### Signing secret visibility"
             echo '```'
-            report MAC_CERT_P12      "$CERT"
-            report MAC_CERT_PASSWORD "${{ secrets.MAC_CERT_PASSWORD }}"
-            report APPLE_TEAM_ID     "$TEAM"
-            report ASC_KEY_P8        "$ASC_KEY"
-            report ASC_KEY_ID        "${{ secrets.ASC_KEY_ID }}"
-            report ASC_ISSUER_ID     "${{ secrets.ASC_ISSUER_ID }}"
+            report APPLE_DISTRIBUTION_P12      "$CERT"
+            report APPLE_DISTRIBUTION_PASSWORD "${{ secrets.APPLE_DISTRIBUTION_PASSWORD }}"
+            report APPLE_TEAM_ID               "$TEAM"
+            report ASC_KEY_P8                  "$ASC_KEY"
+            report ASC_KEY_ID                  "${{ secrets.ASC_KEY_ID }}"
+            report ASC_ISSUER_ID               "${{ secrets.ASC_ISSUER_ID }}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -114,7 +116,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Signing secrets are not visible to this repository. Organisation secret visibility must be All repositories, because Private repositories hides them from a public repo and they resolve to empty strings. See the job summary for which are missing."
+            echo "::notice::APPLE_DISTRIBUTION_P12 is not set, so the device build was skipped. MAC_CERT_P12 is a Developer ID certificate: it signs Mac software and cannot sign an iOS archive. Build distribution-cert.pem into a .p12 with the command in 05_AMANORSAC_MACOS_SIGNING_STANDARD section 2 and add it under this name. See docs/IOS.md."
           fi
 
       - name: Select Xcode
@@ -136,8 +138,8 @@ jobs:
       - name: Import certificate
         if: steps.secrets.outputs.present == 'true'
         env:
-          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
-          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          CERT_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_PASSWORD }}
         run: |
           KEYCHAIN=build.keychain
           KEYCHAIN_PASSWORD=$(uuidgen)
@@ -148,9 +150,9 @@ jobs:
           security default-keychain -s "$KEYCHAIN"
 
           # Secrets hold contents, not filenames, and the form adds a newline.
-          echo "$MAC_CERT_P12" | tr -d '[:space:]' | base64 --decode > app.p12
+          echo "$CERT_P12" | tr -d '[:space:]' | base64 --decode > app.p12
           trim () { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
-          security import app.p12 -k "$KEYCHAIN" -P "$(trim "$MAC_CERT_PASSWORD")" -T /usr/bin/codesign
+          security import app.p12 -k "$KEYCHAIN" -P "$(trim "$CERT_PASSWORD")" -T /usr/bin/codesign
           rm -f app.p12
 
           # Without this codesign blocks on a GUI prompt and the job hangs.
@@ -160,9 +162,11 @@ jobs:
           security find-identity -v -p codesigning | sed 's/[0-9A-F]\{40\}/…/' | tee -a "$GITHUB_STEP_SUMMARY"
           # The identity names are what matter: an iOS archive needs an Apple
           # Development or Apple Distribution identity, not Developer ID.
-          security find-identity -v -p codesigning | grep -qE "Apple (Development|Distribution)" \
-            || echo "::warning::No Apple Development or Apple Distribution identity is present. Developer ID signs Mac software and cannot sign an iOS archive."
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+          # Fail here rather than burning ten minutes on an archive that cannot
+          # succeed: Developer ID signs Mac software, not an iOS archive.
+          security find-identity -v -p codesigning | grep -qE "Apple (Development|Distribution)" \
+            || { echo "::error::No Apple Development or Apple Distribution identity is present in the keychain. The certificate in APPLE_DISTRIBUTION_P12 cannot sign an iOS archive."; exit 1; }
 
       - name: Write App Store Connect key
         if: steps.secrets.outputs.present == 'true'
@@ -229,7 +233,7 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>method</key><string>${{ vars.IOS_EXPORT_METHOD || 'development' }}</string>
+            <key>method</key><string>${{ vars.IOS_EXPORT_METHOD || 'app-store' }}</string>
             <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>stripSwiftSymbols</key><true/>
