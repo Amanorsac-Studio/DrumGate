@@ -134,11 +134,11 @@ namespace Marketing
         logoMark (g, 150.0f, 196.0f, 2.0f);
         g.setColour (Palette::muted);
         g.setFont (sans (24.0f));
-        g.drawText ("AMANORSAC STUDIO", 248, 180, 500, 32, Justification::centredLeft);
+        g.drawText ("AMANORSAC FREQUENCY DEPENDENT GATE", 248, 180, 640, 32, Justification::centredLeft);
 
         g.setColour (Palette::text);
         g.setFont (sans (116.0f, true));
-        g.drawText ("DRUM GATE", 146, 258, 1000, 140, Justification::topLeft);
+        g.drawText ("AFD GATE", 146, 258, 1000, 140, Justification::topLeft);
 
         g.setColour (Palette::accent);
         g.fillRect (150, 432, 132, 6);
@@ -266,10 +266,10 @@ namespace Marketing
         logoMark (g, 72.0f, 132.0f, 1.3f);
         g.setColour (Palette::muted);
         g.setFont (sans (16.0f));
-        g.drawText ("AMANORSAC STUDIO", 136, 120, 380, 24, Justification::centredLeft);
+        g.drawText ("AMANORSAC FREQUENCY DEPENDENT GATE", 136, 120, 420, 24, Justification::centredLeft);
         g.setColour (Palette::text);
         g.setFont (sans (72.0f, true));
-        g.drawText ("DRUM GATE", 70, 186, 520, 88, Justification::topLeft);
+        g.drawText ("AFD GATE", 70, 186, 520, 88, Justification::topLeft);
         g.setColour (Palette::accent);
         g.fillRect (72, 296, 84, 4);
         g.setColour (Palette::text);

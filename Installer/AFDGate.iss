@@ -2,11 +2,11 @@
 ; Build with: ISCC.exe Installer\DrumGate.iss
 ; Expects the packaged files in release\ beside this project.
 
-#define AppName      "Amanorsac Drum Gate"
-#define AppShortName "Drum Gate"
-#define AppVersion   "1.2.0"
+#define AppName      "AFD Gate"
+#define AppShortName "AFD Gate"
+#define AppVersion   "1.3.0"
 #define Publisher    "Amanorsac Studio"
-#define PluginBundle "Amanorsac Drum Gate.vst3"
+#define PluginBundle "AFD Gate.vst3"
 
 [Setup]
 AppId={{7B4C1E92-3F58-4A6D-9C11-4D72A0E5B310}
@@ -14,15 +14,19 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#Publisher}
+AppComments=Amanorsac Frequency Dependent Gate
 DefaultDirName={localappdata}\Programs\{#Publisher}\{#AppShortName}
 DefaultGroupName={#Publisher}
 DisableProgramGroupPage=yes
 DisableDirPage=yes
+; The product was renamed at 1.3.0. Without this, an upgrade would reuse the old
+; "Drum Gate" directory recorded against the same AppId.
+UsePreviousAppDir=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=Amanorsac Drum Gate {#AppVersion} Setup
+OutputBaseFilename={#AppName} {#AppVersion} Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -73,7 +77,7 @@ Type: filesandordirs; Name: "{localappdata}\Programs\Common\VST3\{#Publisher}\{#
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Bundle: String;
+  Bundle, Legacy: String;
 begin
   if CurStep = ssInstall then
   begin
@@ -81,5 +85,16 @@ begin
     Bundle := ExpandConstant('{localappdata}\Programs\Common\VST3\{#Publisher}\{#PluginBundle}');
     if DirExists(Bundle) then
       DelTree(Bundle, True, True, True);
+
+    // The product was called Amanorsac Drum Gate up to 1.2.0. Remove that bundle
+    // too, or a DAW scan finds both and lists the plugin twice.
+    Bundle := ExpandConstant('{localappdata}\Programs\Common\VST3\{#Publisher}\Amanorsac Drum Gate.vst3');
+    if DirExists(Bundle) then
+      DelTree(Bundle, True, True, True);
+
+    // And the old program directory, which is no longer {app}.
+    Legacy := ExpandConstant('{localappdata}\Programs\{#Publisher}\Drum Gate');
+    if DirExists(Legacy) and (CompareText(Legacy, ExpandConstant('{app}')) <> 0) then
+      DelTree(Legacy, True, True, True);
   end;
 end;

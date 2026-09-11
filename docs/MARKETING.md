@@ -1,6 +1,6 @@
-# Drum Gate — marketing kit
+# AFD Gate — marketing kit
 
-Version 1.2.0. Everything here is copy you can lift directly. Image files are in `docs/marketing/`.
+Amanorsac Frequency Dependent Gate. Version 1.3.0. Everything here is copy you can lift directly. Image files are in `docs/marketing/`.
 
 ![Hero](marketing/hero.png)
 
@@ -10,9 +10,21 @@ Version 1.2.0. Everything here is copy you can lift directly. Image files are in
 
 Most gates decide with the whole signal and act on the whole signal. On a close-miked kit that is the wrong shape of tool: the snare mic hears the hats, the tom mics hear everything, and a gate that ducks the whole channel takes the room with it.
 
-Drum Gate splits the two decisions apart. One band decides **when** the gate opens. A different band decides **what** gets turned down. A snare can open a gate that only cuts cymbal wash, and the snare body never moves.
+AFD Gate splits the two decisions apart. One band decides **when** the gate opens. A different band decides **what** gets turned down. A snare can open a gate that only cuts cymbal wash, and the snare body never moves.
 
 **One line:** the gate that listens to one band and turns down another.
+
+## Naming
+
+| Use | Form |
+|---|---|
+| Plugin list, installer, file names | **AFD Gate** |
+| First mention in prose, About panel, store listing title | **Amanorsac Frequency Dependent Gate (AFD Gate)** |
+| Thereafter | AFD Gate |
+
+The short form leads because that is what a buyer scans in a DAW plugin list, and it matches the rest of the suite, which carries no company prefix. Expand it once, high up, so the acronym is never unexplained. Do not write "the AFD Gate" or "AFDGate".
+
+This replaces the working name Drum Gate as of 1.3.0. Any existing store listing, artwork or URL under the old name needs updating, or a buyer sees two names for one product.
 
 ## Taglines
 
@@ -23,11 +35,11 @@ Drum Gate splits the two decisions apart. One band decides **when** the gate ope
 
 ## Descriptions
 
-**Short, 30 words.** A linear-phase drum gate that separates detection from action. Pick the band that opens the gate, pick the band that gets turned down, and clean up spill without touching the drum.
+**Short, 30 words.** AFD Gate is a linear-phase gate that separates detection from action. Pick the band that opens the gate, pick the band that gets turned down, and clean up spill without touching the drum.
 
-**Medium, 70 words.** Drum Gate is a linear-phase gate for close-miked drums. Drag one band to choose what the detector listens to, and another to choose what actually gets attenuated, so a snare hit can open a gate that only cuts cymbal wash. A decibel-domain envelope keeps tails even, lookahead preserves transients, and a retrigger lockout stops buzz and wash from flapping the gate. VST3, AUv3 and standalone.
+**Medium, 70 words.** AFD Gate, the Amanorsac Frequency Dependent Gate, is a linear-phase gate for close-miked drums. Drag one band to choose what the detector listens to, and another to choose what actually gets attenuated, so a snare hit can open a gate that only cuts cymbal wash. A decibel-domain envelope keeps tails even, lookahead preserves transients, and a retrigger lockout stops buzz and wash from flapping the gate. VST3, AUv3 and standalone.
 
-**Long.** A gate is only as good as its decision. Drum Gate shows you that decision and lets you aim it.
+**Long.** A gate is only as good as its decision. AFD Gate shows you that decision and lets you aim it.
 
 The detector runs on its own filtered copy of the signal, with a band you set by dragging it on a logarithmic scale from 20 Hz to 20 kHz. Audition it on its own to hear exactly what the gate hears. Separately, frequency mode attenuates only a second band you choose, splitting the audio with a 257-tap linear-phase complementary filter pair that reconstructs the input exactly when the gate is open.
 

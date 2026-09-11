@@ -20,7 +20,7 @@ concurrency:
 
 env:
   JUCE_VERSION: "9.0.0"
-  PRODUCT: "Amanorsac Drum Gate"
+  PRODUCT: "AFD Gate"
 
 jobs:
   build:
@@ -63,6 +63,18 @@ jobs:
           grep -q '\.component$' products.txt || { echo "::error::AU missing"; exit 1; }
           grep -q '\.app$'       products.txt || { echo "::error::standalone missing"; exit 1; }
           lipo -archs "build/DrumGate_artefacts/Release/VST3/${PRODUCT}.vst3/Contents/MacOS/${PRODUCT}"
+
+      # Unsigned, so a Mac will warn on first open, but it is a real build you
+      # can install and load. The signed .pkg comes from the release job.
+      - name: Upload unsigned macOS build
+        uses: actions/upload-artifact@v4
+        with:
+          name: AFDGate-macOS-unsigned
+          path: |
+            build/DrumGate_artefacts/Release/VST3/*.vst3
+            build/DrumGate_artefacts/Release/AU/*.component
+            build/DrumGate_artefacts/Release/Standalone/*.app
+          if-no-files-found: error
 
   release:
     name: Signed, notarised installer
@@ -183,7 +195,7 @@ jobs:
           cp -R "$ART/AU/$PRODUCT.component"     pkgroot/Library/Audio/Plug-Ins/Components/
           cp -R "$ART/Standalone/$PRODUCT.app"   pkgroot/Applications/
 
-          pkgbuild --root pkgroot --identifier studio.amanorsac.drumgate.installer \
+          pkgbuild --root pkgroot --identifier studio.amanorsac.afdgate.installer \
                    --version "$VERSION" --install-location / unsigned.pkg
           productsign --sign "Developer ID Installer" unsigned.pkg "$PRODUCT $VERSION.pkg"
           pkgutil --check-signature "$PRODUCT $VERSION.pkg"

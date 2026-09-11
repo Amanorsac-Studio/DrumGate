@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DrumGate VERSION 1.2.0)
+project(DrumGate VERSION 1.3.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,12 +31,12 @@ juce_add_plugin(DrumGate
     VERSION ${PROJECT_VERSION}
     COMPANY_NAME "Amanorsac Studio"
     COMPANY_WEBSITE "https://github.com/Amanorsac-Studio/DrumGate"
-    BUNDLE_ID studio.amanorsac.drumgate
+    BUNDLE_ID studio.amanorsac.afdgate
     PLUGIN_MANUFACTURER_CODE Amnr
-    PLUGIN_CODE Dg01
+    PLUGIN_CODE Afdg
     FORMATS ${DRUMGATE_FORMATS}
-    PRODUCT_NAME "Amanorsac Drum Gate"
-    DESCRIPTION "Linear-phase drum gate with an independent detector"
+    PRODUCT_NAME "AFD Gate"
+    DESCRIPTION "Amanorsac Frequency Dependent Gate"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -48,7 +48,7 @@ juce_add_plugin(DrumGate
     HARDENED_RUNTIME_ENABLED TRUE
     HARDENED_RUNTIME_OPTIONS "com.apple.security.device.audio-input"
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Drum Gate needs audio input so it can gate a live source."
+    MICROPHONE_PERMISSION_TEXT "AFD Gate needs audio input so it can gate a live source."
     REQUIRES_FULL_SCREEN TRUE
     BACKGROUND_AUDIO_ENABLED TRUE
     FILE_SHARING_ENABLED TRUE

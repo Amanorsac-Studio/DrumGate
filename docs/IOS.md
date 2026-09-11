@@ -1,6 +1,6 @@
 # iOS build
 
-Drum Gate builds for iOS as an **AUv3 audio effect** plus the container app that carries it. Load it in any AUv3 host: AUM, Cubasis, GarageBand, Loopy Pro, Logic Pro for iPad.
+AFD Gate builds for iOS as an **AUv3 audio effect** plus the container app that carries it. Load it in any AUv3 host: AUM, Cubasis, GarageBand, Loopy Pro, Logic Pro for iPad.
 
 The same `Source/` tree builds every platform. Nothing in the DSP is Windows-specific, and the one piece of platform code, the desktop standalone window, is excluded from the iOS target in `CMakeLists.txt`.
 
@@ -93,10 +93,10 @@ Automatic provisioning must be able to create two App IDs under the team:
 
 | Target | Identifier |
 |---|---|
-| Container app | `studio.amanorsac.drumgate` |
-| AUv3 extension | `studio.amanorsac.drumgate.drumgateAUv3` |
+| Container app | `studio.amanorsac.afdgate` |
+| AUv3 extension | `studio.amanorsac.afdgate.afdgateAUv3` |
 
-Both names come from a real build log, not a guess. If automatic creation is restricted for the team, register them by hand first, or register a wildcard `studio.amanorsac.*`.
+If automatic creation is restricted for the team, register them by hand first, or register a wildcard `studio.amanorsac.*`. These follow the bundle id in CMakeLists; an earlier build log confirmed the shape of the extension identifier under the previous name.
 
 ## What is verified
 
@@ -104,6 +104,6 @@ The simulator job passed on a macOS 15 runner. The iOS target configures, compil
 
 ## What is not
 
-No device build exists. The signing secrets are not visible to this repository under the names above, so the device job skips itself and no `.ipa` has ever been produced.
+No device build exists. Signing needs an Apple Distribution certificate, which is not yet a GitHub secret, and the team has no registered devices, so the device job skips itself and no `.ipa` has ever been produced.
 
 Nothing has been launched. The app has not run on a device or in the simulator, the AUv3 has not been loaded by a host, and the iOS editor sizing path has never been seen on screen. It compiles; that is all that is known. Nothing has been checked against the App Store review guidelines.

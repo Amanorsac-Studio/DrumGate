@@ -97,7 +97,7 @@ public:
         setups[0] = setups[1] = presetSnapshot = captureParameters();
     }
 
-    const String getName() const override                 { return "Amanorsac Drum Gate"; }
+    const String getName() const override                 { return "AFD Gate"; }
     bool acceptsMidi() const override                     { return false; }
     bool producesMidi() const override                    { return false; }
     double getTailLengthSeconds() const override          { return gate.latencySamples() / jmax (1.0, getSampleRate()); }
@@ -763,13 +763,13 @@ public:
 
         g.setColour (Palette::text);
         g.setFont (Font (FontOptions (sans).withHeight (27.0f)).boldened());
-        g.drawText ("DRUM GATE", 264, 44, 300, 32, Justification::topLeft);
+        g.drawText ("AFD GATE", 264, 44, 300, 32, Justification::topLeft);
         g.setColour (Palette::muted);
         g.setFont (Font (FontOptions (sans).withHeight (11.0f)));
-        g.drawText ("AMANORSAC STUDIO", 266, 78, 300, 16, Justification::topLeft);
+        g.drawText ("AMANORSAC FREQUENCY DEPENDENT GATE", 266, 78, 300, 16, Justification::topLeft);
         g.setColour (Palette::accent);
         g.setFont (Font (FontOptions (mono).withHeight (11.5f)));
-        g.drawText ("VERSION 1.2.0", 266, 98, 300, 16, Justification::topLeft);
+        g.drawText ("VERSION 1.3.0", 266, 98, 300, 16, Justification::topLeft);
 
         rule (g, 152);
 
@@ -1030,14 +1030,14 @@ private:
     {
         return File::getSpecialLocation (File::userDocumentsDirectory)
                    .getChildFile ("Amanorsac Studio")
-                   .getChildFile ("Drum Gate");
+                   .getChildFile ("AFD Gate");
     }
 
     void writeSetupFile()
     {
         auto folder = setupFolder();
         folder.createDirectory();
-        chooser = std::make_unique<FileChooser> ("Save setup", folder.getChildFile ("Setup.dgset"), "*.dgset");
+        chooser = std::make_unique<FileChooser> ("Save setup", folder.getChildFile ("Setup.afdset"), "*.afdset");
         chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles
                                   | FileBrowserComponent::warnAboutOverwriting,
                               [this] (const FileChooser& fc)
@@ -1047,7 +1047,7 @@ private:
                                   if (auto xml = p.state.copyState().createXml())
                                   {
                                       xml->setAttribute ("presetIndex", p.presetIndex);
-                                      xml->writeTo (file.withFileExtension ("dgset"));
+                                      xml->writeTo (file.withFileExtension ("afdset"));
                                   }
                               });
     }
@@ -1055,7 +1055,7 @@ private:
     void openSetupFile()
     {
         auto folder = setupFolder();
-        chooser = std::make_unique<FileChooser> ("Load setup", folder, "*.dgset");
+        chooser = std::make_unique<FileChooser> ("Load setup", folder, "*.afdset");
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
                               [this] (const FileChooser& fc)
                               {
@@ -1097,10 +1097,10 @@ private:
         g.drawText ("AMANORSAC STUDIO", 84, 10, 260, 16, Justification::left);
         g.setColour (Palette::text);
         g.setFont (Font (FontOptions (27.0f, Font::bold)));
-        g.drawText ("DRUM GATE", 82, 25, 330, 34, Justification::left);
+        g.drawText ("AFD GATE", 82, 25, 330, 34, Justification::left);
         g.setColour (Palette::faint);
         g.setFont (Font (FontOptions (10.5f)));
-        g.drawText ("PRECISION DYNAMICS  /  LINEAR PHASE", 312, 38, 340, 18, Justification::left);
+        g.drawText ("FREQUENCY DEPENDENT  /  LINEAR PHASE", 252, 38, 380, 18, Justification::left);
     }
 
     void paintToolbar (Graphics& g)
@@ -1291,7 +1291,7 @@ private:
     void showAbout()
     {
         DialogWindow::LaunchOptions o;
-        o.dialogTitle = "About Amanorsac Drum Gate";
+        o.dialogTitle = "About AFD Gate";
         o.content.setOwned (new AboutPanel());
         o.dialogBackgroundColour = Palette::ink;
         o.escapeKeyTriggersCloseButton = true;

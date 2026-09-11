@@ -1,14 +1,14 @@
-Started validating: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\Amanorsac Drum Gate.vst3
-Random seed: 0x61c47ba
+Started validating: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\AFD Gate.vst3
+Random seed: 0x74bf0d9
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\Amanorsac Drum Gate.vst3...
+Starting tests in: pluginval / Scan for plugins located in: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\AFD Gate.vst3...
 Num plugins found: 1
 
-Testing plugin: VST3-Amanorsac Drum Gate-b768e8a3-7f0fa189
-Amanorsac Studio: Amanorsac Drum Gate v1.2.0
-Completed tests in pluginval / Scan for plugins located in: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\Amanorsac Drum Gate.vst3
+Testing plugin: VST3-AFD Gate-b1a98547-7c0ed5bf
+Amanorsac Studio: AFD Gate v1.3.0
+Completed tests in pluginval / Scan for plugins located in: C:\Users\amano\Documents\ChatGPT\DRUM GATE\build\DrumGate_artefacts\Release\VST3\AFD Gate.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)
@@ -19,8 +19,8 @@ Completed tests in pluginval / Open plugin (warm)
 -----------------------------------------------------------------
 Starting tests in: pluginval / Plugin info...
 
-Plugin name: Amanorsac Drum Gate
-Alternative names: Amanorsac Drum Gate
+Plugin name: AFD Gate
+Alternative names: AFD Gate
 SupportsDoublePrecision: no
 Reported latency: 0
 Reported taillength: 0.00834467

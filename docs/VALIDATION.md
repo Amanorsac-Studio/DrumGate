@@ -1,6 +1,6 @@
 # Validation record
 
-Version 1.2.0. Windows 11 x64, Visual Studio 18 toolset, JUCE 9.0.0, Release configuration.
+Version 1.3.0, released as AFD Gate (Amanorsac Frequency Dependent Gate). Windows 11 x64, Visual Studio 18 toolset, JUCE 9.0.0, Release configuration.
 
 ## What was run
 
@@ -41,7 +41,7 @@ Both are registered with CTest and pass.
 
 **iOS**, GitHub Actions run 34614128033 on a macOS 15 runner with Xcode. The iOS target configures with CMake and compiles for the iOS Simulator, arm64, unsigned. The job fails unless both bundles exist, and it passed: the container app and the AUv3 extension are both produced. The simulator build is uploaded as a 6.7 MB artifact. The DSP suite also compiles with clang on macOS and passes there.
 
-**Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.2.0.
+**Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.3.0.
 
 ## What was not run
 

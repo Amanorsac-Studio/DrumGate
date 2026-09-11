@@ -1,8 +1,8 @@
-# Amanorsac Drum Gate
+# AFD Gate
 
-A drum gate for Windows and iOS. Version 1.2.0.
+Amanorsac Frequency Dependent Gate. A gate for Windows, macOS and iOS. Version 1.3.0.
 
-VST3 and standalone on Windows x64. AUv3 and container app on iOS, compiling in CI on a macOS runner but not yet signed, run or released: see [iOS build](docs/IOS.md).
+VST3 and standalone on Windows x64. Universal AU, VST3 and standalone on macOS. AUv3 and container app on iOS, compiling in CI on a macOS runner but not yet signed, run or released: see [iOS build](docs/IOS.md).
 
 Linear-phase frequency gating, an independent detector chain, variable lookahead, a retrigger lockout and an external sidechain input. Built on JUCE 9.
 
@@ -12,11 +12,11 @@ Copy and images for a listing or release post are in the [marketing kit](docs/MA
 
 ## Install
 
-Close your DAW and run `Amanorsac Drum Gate 1.2.0 Setup.exe`. It installs per user, so it needs no administrator rights, and it registers an uninstall entry under Apps. The VST3 goes to `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio` and the standalone to `%LOCALAPPDATA%\Programs\Amanorsac Studio\Drum Gate`. Rescan VST3 plugins in your DAW and insert **Amanorsac Drum Gate** on a mono or stereo audio track.
+Close your DAW and run `AFD Gate 1.3.0 Setup.exe`. It installs per user, so it needs no administrator rights, and it registers an uninstall entry under Apps. The VST3 goes to `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio` and the standalone to `%LOCALAPPDATA%\Programs\Amanorsac Studio\AFD Gate`. Rescan VST3 plugins in your DAW and insert **AFD Gate** on a mono or stereo audio track.
 
 To install without the wizard, run it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
 
-If you would rather not use the installer, run `Install.ps1` from the release folder in PowerShell, or copy the whole `Amanorsac Drum Gate.vst3` folder into `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio`, beside the rest of the suite. Rescan VST3 plugins in your DAW. If your DAW does not scan the per-user location, copy the bundle into `C:\Program Files\Common Files\VST3` with administrator permission. Insert **Amanorsac Drum Gate** on a mono or stereo audio track.
+If you would rather not use the installer, run `Install.ps1` from the release folder in PowerShell, or copy the whole `AFD Gate.vst3` folder into `%LOCALAPPDATA%\Programs\Common\VST3\Amanorsac Studio`, beside the rest of the suite. Rescan VST3 plugins in your DAW. If your DAW does not scan the per-user location, copy the bundle into `C:\Program Files\Common Files\VST3` with administrator permission. Insert **AFD Gate** on a mono or stereo audio track.
 
 ## Standalone
 
@@ -26,7 +26,7 @@ Audio input is live. Use headphones if your input is a microphone on the same ma
 
 ## Layout
 
-**Toolbar.** Undo and Redo step through your control changes. **A** and **B** are two independent setups for comparing settings: switching keeps the current values in the setup you leave, and **Copy A>B** puts the current settings into the other one so both start level. The preset field in the middle names the loaded factory preset, with arrows either side to step through them and a menu when you click it. An asterisk means the settings have been changed since it was loaded. **Load** and **Save** read and write `.dgset` files, which default to a folder in your Documents.
+**Toolbar.** Undo and Redo step through your control changes. **A** and **B** are two independent setups for comparing settings: switching keeps the current values in the setup you leave, and **Copy A>B** puts the current settings into the other one so both start level. The preset field in the middle names the loaded factory preset, with arrows either side to step through them and a menu when you click it. An asterisk means the settings have been changed since it was loaded. **Load** and **Save** read and write `.afdset` files, which default to a folder in your Documents.
 
 **Frequency panel.** Two draggable band selectors sit under the meters. Drag an edge to move one end, drag the middle to slide the whole band, double-click to reset. The upper strip is the **trigger band**: the only frequencies that decide when the gate opens. The lower strip is the **gated band**: the only frequencies turned down, and it is active only with Frequency-dependent on.
 

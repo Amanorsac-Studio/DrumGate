@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$pluginName   = 'Amanorsac Drum Gate.vst3'
+$pluginName   = 'AFD Gate.vst3'
 $sourceBundle = Join-Path $PSScriptRoot $pluginName
 if (-not (Test-Path -LiteralPath $sourceBundle)) {
     throw "Plugin bundle missing beside this installer: $pluginName"
