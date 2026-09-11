@@ -39,6 +39,8 @@ Both are registered with CTest and pass.
 
 **pluginval** 1.x, strictness level 10, in-process, against the built VST3 bundle: SUCCESS with no warnings or errors. It covers cold and warm open, plugin info, editor open and close, audio processing at 44100, 48000 and 96000 Hz across block sizes 64 to 1024, non-blocking and denormal checks, automation, editor automation, automatable parameters, background-thread state restore, parameter thread safety, bus enumeration and reconfiguration, and parameter fuzzing. Full log in `pluginval-report.txt`. The Steinberg VST3 validator itself was not supplied to pluginval and was skipped.
 
+**macOS signing**, GitHub Actions run 34628688331 on a macOS 15 runner, from tag v1.3.0. Both Developer ID identities imported and were verified present before the build. The universal build signed at build time, and every bundle passed a local check for a valid signature, the hardened runtime, a secure timestamp and the absence of get-task-allow. The installer was built with pkgbuild, signed with productsign, accepted by Apple notarisation, stapled, validated, and passed spctl assessment, which is the verdict a customer's Mac reaches. The stapled .pkg is uploaded as a 67 MB artifact and carries the VST3, the Audio Unit and the standalone app.
+
 **Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.3.0.
 
 ## What was not run
@@ -46,6 +48,7 @@ Both are registered with CTest and pass.
 - No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
 - The standalone executable was launched and its window captured, but it was not driven through a real audio interface with signal.
 - No Linux, AAX or 32-bit build exists. iOS support was removed at 1.3.0.
+- The notarised installer has not been run on a Mac. It is signed and Gatekeeper accepts it, but no one has installed it or loaded the plugins in a macOS host.
 - The bundle is unsigned. Windows SmartScreen may warn on first use.
 - No listening test, null test against another gate, or measured impulse response is included in this record.
 - Marketing images in `marketing/` are rendered from the built plugin, not mocked up, but no claim in `MARKETING.md` beyond the verified list has been tested.

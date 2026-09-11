@@ -65,8 +65,10 @@ jobs:
           lipo -archs "build/DrumGate_artefacts/Release/VST3/${PRODUCT}.vst3/Contents/MacOS/${PRODUCT}"
 
       # Unsigned, so a Mac will warn on first open, but it is a real build you
-      # can install and load. The signed .pkg comes from the release job.
+      # can install and load. Skipped on a tag, where the signed .pkg is the
+      # artifact that matters and an unsigned copy beside it only confuses.
       - name: Upload unsigned macOS build
+        if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: AFDGate-macOS-unsigned
@@ -286,7 +288,7 @@ jobs:
         if: steps.secrets.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: DrumGate-macOS
+          name: AFDGate-macOS-signed
           path: "*.pkg"
           if-no-files-found: error
 
