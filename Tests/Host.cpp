@@ -4,8 +4,8 @@
 
 // Checks the whole plug-in in process, and renders the pictures used in the docs
 // so they can never show an interface that does not exist.
-static int checks = 0;
-static void check (bool ok, const String& name) { ++checks; if (! ok) { std::cerr << "FAIL: " << name << std::endl; std::exit (1); } }
+static int checks = 0, failures = 0;
+static void check (bool ok, const String& name) { ++checks; if (! ok) { ++failures; std::cerr << "FAIL: " << name << std::endl; } }
 
 //==============================================================================
 // A made-up but drum-shaped track: snare hits, a few ghosts, and cymbal wash.
@@ -94,9 +94,9 @@ static int tests()
 
     // Undo, redo, edited mark.
     p.loadPreset (factoryPresets()[0]); p.set ("threshold", -20); check (p.edited(), "edit is noticed"); p.set ("release", 400);
-    p.undo(); check (std::abs (p.get ("release") - 140) < 0.01f && p.get ("threshold") == -20, "undo steps back one change");
-    p.undo(); check (! p.edited(), "undo back to the preset"); p.redo(); check (p.get ("threshold") == -20, "redo");
-    p.loadPreset (factoryPresets()[4]); p.undo(); check (p.presetName() == "Default" && p.get ("threshold") == -20, "undo a whole preset");
+    p.undo(); check (std::abs (p.get ("release") - 140) < 0.01f && std::abs (p.get ("threshold") + 20) < 0.001f, "undo steps back one change");
+    p.undo(); check (! p.edited(), "undo back to the preset"); p.redo(); check (std::abs (p.get ("threshold") + 20) < 0.001f, "redo");
+    p.loadPreset (factoryPresets()[4]); p.undo(); check (p.presetName() == "Default" && std::abs (p.get ("threshold") + 20) < 0.001f, "undo a whole preset");
 
     // A and B hold their own values and names.
     p.loadPreset (factoryPresets()[2]); p.selectSetup (1); p.loadPreset (factoryPresets()[7]); p.selectSetup (0); check (p.presetName() == factoryPresets()[2].name, "A keeps its preset"); p.selectSetup (1); check (p.presetName() == factoryPresets()[7].name, "B keeps its preset");
@@ -152,6 +152,7 @@ static int tests()
     // Contrast: 4.5 to 1 for every text colour on every surface it sits on.
     for (auto surface : { Ink::back, Ink::panel, Ink::well, Ink::raised }) for (auto text : { Ink::text, Ink::quiet }) check (ratio (text, surface) >= 4.5f, "text contrast " + String (ratio (text, surface), 2));
     check (ratio (Ink::back, Ink::amber) >= 4.5f && ratio (Ink::red, Ink::panel) >= 4.5f && ratio (Ink::back, Ink::text) >= 4.5f, "tag and warning contrast");
+    if (failures > 0) { std::cerr << failures << " of " << checks << " integration checks failed\n"; return 1; }
     std::cout << checks << " integration checks passed\n"; return 0;
 }
 
