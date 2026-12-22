@@ -1,0 +1,15 @@
+
+AFD Gate is covered by the Amanorsac Studio licence agreement.
+
+Read the full agreement:  https://amanorsac.studio/legal
+Read the privacy policy:  https://amanorsac.studio/privacy
+
+By installing AFD Gate you agree to the licence agreement.
+
+No account and no activation
+
+AFD Gate never asks for a key. It never connects to the internet, and it collects nothing.
+
+Other people's work
+
+AFD Gate is built with JUCE, the VST3 SDK, and the Inter and JetBrains Mono typefaces. Their notices are installed with it.

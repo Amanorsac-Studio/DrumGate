@@ -38,7 +38,9 @@ endif()
 juce_add_plugin(DrumGate
     VERSION ${PROJECT_VERSION}
     COMPANY_NAME "Amanorsac Studio"
-    COMPANY_WEBSITE "https://github.com/Amanorsac-Studio/DrumGate"
+    COMPANY_WEBSITE "https://amanorsac.studio"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Installer/art/icon-1024.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Installer/art/icon-32.png"
     BUNDLE_ID studio.amanorsac.afdgate
     PLUGIN_MANUFACTURER_CODE Amnr
     PLUGIN_CODE Afdg
@@ -58,6 +60,25 @@ juce_add_plugin(DrumGate
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "AFD Gate needs audio input so it can gate a live source."
     COPY_PLUGIN_AFTER_BUILD FALSE)
+
+# The read-me both installers carry, with the version filled in.
+set(VERSION "${PROJECT_VERSION}")
+if (WIN32)
+    configure_file(Installer/README.txt README.txt @ONLY NEWLINE_STYLE CRLF)
+else()
+    configure_file(Installer/README.txt README.txt @ONLY)
+endif()
+
+if (APPLE)
+    # A .pkg has nowhere of its own for these, so each bundle carries them.
+    configure_file("${JUCE_PATH}/LICENSE.md" "${CMAKE_CURRENT_BINARY_DIR}/JUCE-LICENSE.txt" COPYONLY)
+    set(NOTICES "${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md" "${CMAKE_CURRENT_BINARY_DIR}/JUCE-LICENSE.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Inter-OFL.txt" "${CMAKE_CURRENT_SOURCE_DIR}/Assets/JetBrainsMono-OFL.txt")
+    set_source_files_properties(${NOTICES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/Notices")
+    foreach(kind ${DRUMGATE_FORMATS})
+        target_sources(DrumGate_${kind} PRIVATE ${NOTICES})
+    endforeach()
+endif()
 
 juce_generate_juce_header(DrumGate)
 juce_add_binary_data(BrandAssets SOURCES

@@ -20,6 +20,10 @@ What was chosen, and what it was chosen over.
 
 **Colour has one meaning each.** Amber is what the trigger hears. Ice blue is what comes out.
 
+**The installers follow the studio's packaging standard, with three exceptions.** Apple's Installer has no field for a second plug-in folder, so the macOS read-me explains how to copy it. Its window follows the Mac's own light or dark appearance and button colour. And its last page lists every path rather than only the parts chosen, because that page is fixed text.
+
+**The Windows installer needs an administrator.** 1.0.0 installed for one user without one, but into a folder that some DAWs do not scan.
+
 ## Research
 
 - [FabFilter Pro-G help](https://www.fabfilter.com/help/pro-g/using/overview): one shared level display, hysteresis kept out of the main controls.

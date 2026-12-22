@@ -194,11 +194,36 @@ static int pictures (const File& dir)
     return ok ? 0 : 5;
 }
 
+//==============================================================================
+// Product icon: hits above the threshold pass, what falls below it is shut out.
+static Image icon (int size)
+{
+    Image i (Image::ARGB, size, size, true); Graphics g (i); const float s = (float) size; const bool tiny = size < 40;
+    const auto tile = Rectangle<float> (s, s).reduced (tiny ? 0 : s * 0.05f); Path clip; clip.addRoundedRectangle (tile, s * 0.2f);
+    g.setGradientFill (ColourGradient (Colour (0xff2a2d32), 0, 0, Ink::well, 0, s, false)); g.fillPath (clip);
+    const float heights[] { 0.62f, 0.47f, 0.36f, 0.17f, 0.11f }; const int count = 5; const float w = s * (tiny ? 0.125f : 0.1f), gap = s * (tiny ? 0.045f : 0.05f), base = s * 0.8f;
+    float x = (s - count * w - (count - 1) * gap) * 0.5f;
+    for (int b = 0; b < count; ++b, x += w + gap) { g.setColour (b < 3 ? Ink::ice : Ink::grey); g.fillRoundedRectangle (x, base - heights[b] * s, w, heights[b] * s, tiny ? 0 : w * 0.3f); }
+    g.setColour (Ink::amber); g.fillRect (tile.getX() + s * (tiny ? 0.04f : 0.07f), base - s * 0.27f, tile.getWidth() - s * (tiny ? 0.08f : 0.14f), jmax (1.0f, s * 0.035f));
+    return i;
+}
+
+static int installerArt (const File& dir)
+{
+    bool ok = true; for (int size : { 16, 24, 32, 48, 64, 128, 256, 1024 }) ok = ok && writePng (icon (size), dir.getChildFile ("icon-" + String (size) + ".png"));
+    // The lockup, uncropped in proportion and uncoloured, on the installer's ground.
+    const auto logo = ImageFileFormat::loadFrom (BinaryData::amanorsaclockup_jpg, BinaryData::amanorsaclockup_jpgSize).getClippedImage ({ 100, 240, 820, 512 });
+    ok = ok && writePng (board (1200, 460, [&] (Graphics& g) { g.fillAll (Colours::black); g.drawImage (logo, Rectangle<float> (300, 40, 600, 380), RectanglePlacement::centred); }), dir.getChildFile ("banner.png"));
+    Image back (Image::ARGB, 1240, 836, true); { Graphics g (back); g.setImageResamplingQuality (Graphics::highResamplingQuality); g.drawImage (icon (1024), { 40, 640, 150, 150 }); }
+    return ok && writePng (back, dir.getChildFile ("mac-background.png")) ? 0 : 5;
+}
+
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI init; const String mode = argc > 1 ? argv[1] : "";
     if (mode == "--shot" && argc > 3) return writePng (shot (argv[2], argc > 4 ? String (argv[4]).getFloatValue() : 1.0f), absolute (argv[3])) ? 0 : 5;
     if (mode == "--about" && argc > 2) return writePng (shot ("Default", 1, [] (Processor&, Editor& e) { e.view().openAbout(); }), absolute (argv[2])) ? 0 : 5;
     if (mode == "--pictures" && argc > 2) return pictures (absolute (argv[2]));
+    if (mode == "--installer-art" && argc > 2) return installerArt (absolute (argv[2]));
     return tests();
 }

@@ -77,7 +77,15 @@ public:
     void initialise (const String&) override
     {
         PropertiesFile::Options o; o.applicationName = JucePlugin_Name; o.filenameSuffix = ".settings"; o.folderName = "Amanorsac Studio"; o.osxLibrarySubFolder = "Application Support";
-        properties.setStorageParameters (o); auto* settings = properties.getUserSettings();
+        
+       #if JUCE_WINDOWS
+        const auto base = File::getSpecialLocation (File::windowsLocalAppData);
+       #else
+        const auto base = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Application Support");
+       #endif
+        const auto file = base.getChildFile ("Amanorsac Studio").getChildFile (JucePlugin_Name).getChildFile ("AFD Gate.settings");
+        if (const auto old = o.getDefaultFile(); old.existsAsFile() && ! file.existsAsFile()) { file.getParentDirectory().createDirectory(); old.copyFileTo (file); }   // kept elsewhere before 2.0.0
+        properties = std::make_unique<PropertiesFile> (file, o); auto* settings = properties.get();
 
         processor.reset (createPluginFilter()); processor->setPlayConfigDetails (2, 2, 44100, 512);
         MemoryBlock stored; if (stored.fromBase64Encoding (settings->getValue ("pluginState")) && stored.getSize() > 0) processor->setStateInformation (stored.getData(), (int) stored.getSize());
@@ -98,7 +106,7 @@ public:
     void shutdown() override
     {
         stopTimer(); window = nullptr; standaloneHost = nullptr;
-        if (auto* settings = properties.getUserSettings(); settings != nullptr && host != nullptr)
+        if (auto* settings = properties.get(); settings != nullptr && host != nullptr)
         {
             MemoryBlock block; processor->getStateInformation (block); settings->setValue ("pluginState", block.toBase64Encoding()); settings->setValue ("recording", host->currentFile().getFullPathName());
             if (auto setup = started ? host->devices().createStateXml() : nullptr) settings->setValue ("audioSetup", setup.get());
@@ -109,10 +117,10 @@ public:
     }
 
 private:
-    void timerCallback() override { stopTimer(); auto setup = properties.getUserSettings()->getXmlValue ("audioSetup"); host->start (setup.get()); started = true; }
+    void timerCallback() override { stopTimer(); auto setup = properties->getXmlValue ("audioSetup"); host->start (setup.get()); started = true; }
 
     bool started = false;
-    ApplicationProperties properties; std::unique_ptr<AudioProcessor> processor; std::unique_ptr<Host> host; std::unique_ptr<Window> window;
+    std::unique_ptr<PropertiesFile> properties; std::unique_ptr<AudioProcessor> processor; std::unique_ptr<Host> host; std::unique_ptr<Window> window;
 };
 }
 

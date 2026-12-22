@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>AFD Gate @VERSION@</title>
+    <options customize="always" require-scripts="false" rootVolumeOnly="true" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check><allowed-os-versions><os-version min="11.0"/></allowed-os-versions></volume-check>
+    <background file="mac-background.png" alignment="bottomleft" scaling="proportional"/>
+    <background-darkAqua file="mac-background.png" alignment="bottomleft" scaling="proportional"/>
+    <welcome file="welcome.html"/>
+    <readme file="README.txt"/>
+    <license file="licence.html"/>
+    <conclusion file="conclusion.html"/>
+    <choices-outline>
+        <line choice="vst3"/>
+        <line choice="au"/>
+        <line choice="app"/>
+    </choices-outline>
+    <choice id="vst3" title="VST3 plug-in" description="Goes to /Library/Audio/Plug-Ins/VST3/AFD Gate.vst3">
+        <pkg-ref id="studio.amanorsac.afdgate.pkg.vst3"/>
+    </choice>
+    <choice id="au" title="Audio Unit" description="For Logic Pro and GarageBand. Goes to /Library/Audio/Plug-Ins/Components/AFD Gate.component">
+        <pkg-ref id="studio.amanorsac.afdgate.pkg.au"/>
+    </choice>
+    <choice id="app" title="Standalone application" description="Goes to /Applications/AFD Gate.app">
+        <pkg-ref id="studio.amanorsac.afdgate.pkg.app"/>
+    </choice>
+    <pkg-ref id="studio.amanorsac.afdgate.pkg.vst3" version="@VERSION@">vst3.pkg</pkg-ref>
+    <pkg-ref id="studio.amanorsac.afdgate.pkg.au" version="@VERSION@">au.pkg</pkg-ref>
+    <pkg-ref id="studio.amanorsac.afdgate.pkg.app" version="@VERSION@">app.pkg</pkg-ref>
+</installer-gui-script>

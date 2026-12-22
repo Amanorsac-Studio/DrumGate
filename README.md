@@ -68,6 +68,6 @@ cmake --build build --config Release --parallel 4
 ctest --test-dir build -C Release --parallel 4 --output-on-failure
 ```
 
-`GateValidation --pictures docs/marketing` redraws every picture from the real interface. Pushing a tag such as `v2.0.0` builds both installers and publishes a release.
+`GateValidation --pictures docs/marketing` redraws every picture from the real interface. Pushing a `release/` branch builds both installers and tests them on clean machines. Pushing a tag such as `v2.0.0` also publishes them.
 
 See the [changelog](CHANGELOG.md), [design decisions](docs/decisions.md) and [test record](docs/VALIDATION.md).

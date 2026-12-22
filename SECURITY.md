@@ -8,6 +8,7 @@ AFD Gate makes no network requests, collects nothing and has no accounts. The ru
 | SEC-2, SEC-3, SEC-4 | Not applicable. There is no database and no web content. |
 | SEC-5 Tracking | None of any kind. |
 | SEC-6 Paperwork | The About window links to amanorsac.studio/legal and amanorsac.studio/privacy. |
+| SEC-9 Builds | The macOS installer is signed and notarised. The Windows installer is not signed yet. |
 | SEC-7 Secrets | None in the source or the build. Signing keys exist only as GitHub organisation secrets. |
 
 Before a release:

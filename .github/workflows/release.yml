@@ -1,16 +1,19 @@
 name: Release
 
-# Builds both installers for a version tag and publishes them on a GitHub
-# Release, so a download does not require a GitHub account or expire with the
-# Actions artifact retention.
+# Builds both installers, installs each on a clean machine, tests it there and
+# removes it again.
 #
-#   git tag -a v1.0.0 -m "AFD Gate 1.0.0" && git push origin v1.0.0
+#   A release/* branch builds and tests them, and keeps them as artifacts.
+#   A version tag does the same, then publishes a GitHub Release:
+#   git tag -a v2.0.0 -m "AFD Gate 2.0.0" && git push origin v2.0.0
 #
-# macOS signing follows 05_AMANORSAC_MACOS_SIGNING_STANDARD.
+# While the repository is private, macOS minutes count ten times over, so the
+# macOS job waits until Windows has passed.
 
 on:
   push:
     tags: ["v*"]
+    branches: ["release/**"]
   workflow_dispatch:
 
 concurrency:
@@ -18,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   JUCE_VERSION: "9.0.0"
@@ -28,8 +31,18 @@ jobs:
   windows:
     name: Windows installer
     runs-on: windows-2022
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read the version
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^project(DrumGate VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)
+          test -n "$VERSION" && echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $VERSION"; exit 1
+          fi
 
       - name: Fetch JUCE
         shell: bash
@@ -45,40 +58,46 @@ jobs:
         shell: bash
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Assemble the release folder
-        shell: bash
+      - name: Fetch Inno Setup
+        shell: pwsh
         run: |
-          set -e
-          ART="build/DrumGate_artefacts/Release"
-          mkdir -p release/licenses release/docs
-          cp -r "$ART/VST3/$PRODUCT.vst3" release/
-          cp    "$ART/Standalone/$PRODUCT.exe" release/
-          cp Install.ps1 Install.cmd README.md CHANGELOG.md THIRD_PARTY_NOTICES.md release/
-          cp docs/*.png docs/*.md docs/pluginval-report.txt release/docs/ 2>/dev/null || true
-          cp -r docs/marketing release/docs/
-          cp JUCE/LICENSE.md release/licenses/JUCE-LICENSE.md
-          cp Assets/Inter-OFL.txt Assets/JetBrainsMono-OFL.txt release/licenses/
-          ls -R release | head -30
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe" -OutFile "$env:RUNNER_TEMP\inno.exe"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\inno.exe" -Algorithm SHA256).Hash
+          if ($hash -ne "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c") { throw "Inno Setup download has the wrong checksum: $hash" }
+          Start-Process "$env:RUNNER_TEMP\inno.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /DIR=`"$env:RUNNER_TEMP\inno`"" -Wait
 
       - name: Build the installer
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          if (-not (Test-Path $iscc)) { throw "Inno Setup not found at $iscc" }
-          & $iscc "Installer\AFDGate.iss"
+          & "$env:RUNNER_TEMP\inno\ISCC.exe" "/DJucePath=$PWD\JUCE" "Installer\AFDGate.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
-          Get-ChildItem dist
+
+      - name: Install, upgrade, run and uninstall it
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.0 --pattern "*.exe" --dir previous
+          $previous = (Get-ChildItem previous\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          if (-not $previous) { Write-Output "::warning::Version 1.0.0 could not be downloaded, so the upgrade was not tested" }
+          $global:LASTEXITCODE = 0
+          ./Installer/test-windows.ps1 -Setup "$PWD\dist\AFDGate-$env:VERSION-Windows.exe" -Version $env:VERSION -Previous "$previous"
+          $sign = Get-AuthenticodeSignature "dist\AFDGate-$env:VERSION-Windows.exe"
+          if ($sign.Status -ne "Valid") { Write-Output "::warning::The Windows installer is not signed ($($sign.Status)). The build standard (B37) requires it before sale." }
+          Get-FileHash dist\*.exe | Format-List | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
+          retention-days: 30
           path: dist/*.exe
           if-no-files-found: error
 
   macos:
     name: macOS installer, signed and notarised
+    needs: windows
     runs-on: macos-15
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -197,18 +216,11 @@ jobs:
         run: |
           set -e
           VERSION=$(sed -n 's/^project(DrumGate VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          ART=build/DrumGate_artefacts/Release
-
-          mkdir -p pkgroot/Library/Audio/Plug-Ins/VST3 pkgroot/Library/Audio/Plug-Ins/Components pkgroot/Applications
-          cp -R "$ART/VST3/$PRODUCT.vst3"      pkgroot/Library/Audio/Plug-Ins/VST3/
-          cp -R "$ART/AU/$PRODUCT.component"   pkgroot/Library/Audio/Plug-Ins/Components/
-          cp -R "$ART/Standalone/$PRODUCT.app" pkgroot/Applications/
-
-          pkgbuild --root pkgroot --identifier studio.amanorsac.afdgate.installer \
-                   --version "$VERSION" --install-location / unsigned.pkg
-          productsign --sign "Developer ID Installer" unsigned.pkg "$PRODUCT $VERSION.pkg"
-          pkgutil --check-signature "$PRODUCT $VERSION.pkg"
+          PKG="AFDGate-$VERSION-macOS.pkg"
+          { echo "VERSION=$VERSION"; echo "PKG=$PKG"; } >> "$GITHUB_ENV"
+          bash Installer/macos/package.sh build "$VERSION" unsigned.pkg
+          productsign --timestamp --sign "Developer ID Installer" unsigned.pkg "$PKG"
+          pkgutil --check-signature "$PKG"
           rm -f unsigned.pkg
 
       - name: Notarise and staple
@@ -222,7 +234,6 @@ jobs:
             printf '%s' "$ASC_KEY_P8" | tr -d '[:space:]' | base64 --decode > asc.p8
           fi
 
-          PKG="$PRODUCT $VERSION.pkg"
           # notarytool --wait exits 0 even when Apple says Invalid, so check explicitly.
           RESULT=$(xcrun notarytool submit "$PKG" --key asc.p8 \
                      --key-id "${{ secrets.ASC_KEY_ID }}" --issuer "${{ secrets.ASC_ISSUER_ID }}" \
@@ -252,8 +263,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos-installer
+          retention-days: 30
           path: "*.pkg"
           if-no-files-found: error
+
+      - name: Install, validate, run and remove it
+        run: |
+          bash Installer/macos/test.sh "$PKG" "$VERSION"
+          shasum -a 256 "$PKG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Picture the installer window
+        continue-on-error: true
+        run: |
+          open "$PKG"; sleep 10; screencapture -x installer-window.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-evidence
+          retention-days: 30
+          path: |
+            auval.txt
+            installer-window.png
 
       - name: Clean up
         if: always()
@@ -264,6 +295,9 @@ jobs:
   publish:
     name: Publish the GitHub Release
     needs: [windows, macos]
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -283,14 +317,14 @@ jobs:
         with:
           files: assets/*
           draft: false
-          generate_release_notes: true
+          generate_release_notes: false
           body: |
             **AFD Gate**, the Amanorsac Frequency Dependent Gate.
 
             | Download | Platform | Notes |
             |---|---|---|
-            | `AFD Gate <version> Setup.exe` | Windows x64 | VST3 and standalone. Per user, no administrator rights. Unsigned, so SmartScreen warns on first run. |
-            | `AFD Gate <version>.pkg` | macOS 11+ | VST3, Audio Unit and standalone, universal. Signed with Developer ID, notarised by Apple and stapled. |
+            | `AFDGate-<version>-Windows.exe` | Windows x64 | VST3 and standalone. Not signed yet, so Windows warns on first run. |
+            | `AFDGate-<version>-macOS.pkg` | macOS 11 or later | VST3, Audio Unit and standalone, for Apple silicon and Intel. Signed with Developer ID, notarised by Apple and stapled. |
 
             Insert **AFD Gate** on a mono or stereo audio track after rescanning plugins.
 

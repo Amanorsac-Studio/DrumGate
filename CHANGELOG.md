@@ -16,6 +16,8 @@
 
 **Standalone app.** Open or drop in a recording and it loops through the gate. Live input stays off until you choose it.
 
+**New installers.** Each part shows its full path and can be left out. On Windows the plug-in now goes in the standard VST3 folder, with an optional second copy, and the 1.0.0 copy is removed for you.
+
 **Fixed**
 
 - With Frequency-dependent on, 1.0.0 also turned down low frequencies that should have been left alone, by about 6 dB at its default settings. The new bands separate properly.
