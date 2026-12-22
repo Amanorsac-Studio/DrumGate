@@ -249,11 +249,10 @@ public:
         auto take = [&] (int s, int n) { for (int i = 0; i < n; ++i) { const auto& c = p.columns[(size_t) (s + i)]; history.push (c); in = jmax (in, c.in); out = jmax (out, c.out); if (learnLeft > 0) { heard.push_back (toDb (c.detector)); if (--learnLeft == 0) finishLearning(); } } };
         take (s1, n1); take (s2, n2); p.columnFifo.finishedRead (n1 + n2);
         meters.push (in, out); history.setCloseLevel (p.get ("threshold") - p.get ("hysteresis"));
-        // The eye reads the spectrum more slowly than the hits, so it runs at half rate.
-        if ((oddFrame = ! oddFrame) || seconds == 0) { spectrum.update(); spectrum.repaint(); }
+        spectrum.update();
         if (messageLeft > 0 && (messageLeft -= seconds) <= 0) history.message = {};
         if (learnLeft > 0) { history.message = "Listening. Play the busiest part."; messageLeft = 0.5; } else heard.clear();
-        history.repaint(); meters.repaint();
+        history.repaint(); meters.repaint(); spectrum.repaint();
 
         if ((sinceControls += seconds) < 0.1 && seconds > 0) return; sinceControls = 0;
         const auto name = p.presetName() + (p.edited() ? " (edited)" : ""); if (presetButton.getButtonText() != name) presetButton.setButtonText (name);
@@ -420,7 +419,7 @@ private:
     Knob output     { p, "output",     "Output level.", true };
 
     std::unique_ptr<Shade> shade; std::unique_ptr<Sheet> sheet; std::unique_ptr<FileChooser> chooser;
-    std::vector<float> heard; int learnLeft = 0; double messageLeft = 0, sinceControls = 0; bool oddFrame = false;
+    std::vector<float> heard; int learnLeft = 0; double messageLeft = 0, sinceControls = 0;
 };
 
 //==============================================================================

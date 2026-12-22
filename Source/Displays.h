@@ -19,6 +19,9 @@ public:
     float lineY() { return (float) ((1.0 - valueToProportionOfLength (getValue())) * getHeight()); }
     bool hitTest (int x, int y) override { return std::abs ((float) y - lineY()) < (x < gutter ? 13.0f : 7.0f); }
     void valueChanged() override { repaint(); }
+    // The line stays under the pointer: one pixel of mouse is one pixel of line.
+    void resized() override { Control::resized(); setMouseDragSensitivity (jmax (1, getHeight())); }
+    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { Control::mouseWheelMove (e, gentle (e, w)); }
     MouseCursor getMouseCursor() override { return MouseCursor::UpDownResizeCursor; }
 
     void paint (Graphics& g) override
@@ -167,6 +170,8 @@ public:
     double proportionOfLengthToValue (double unit) override { return FreqScale::toHz (unit); }
     double snapValue (double hz, DragMode) override { return partner == nullptr ? hz : lower ? jmin (hz, partner->getValue()) : jmax (hz, partner->getValue()); }
     void valueChanged() override { repaint(); }
+    void resized() override { Control::resized(); setMouseDragSensitivity (jmax (1, getWidth())); }
+    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { Control::mouseWheelMove (e, gentle (e, w)); }
     MouseCursor getMouseCursor() override { return MouseCursor::LeftRightResizeCursor; }
 
     float lineX() { return (float) valueToProportionOfLength (getValue()) * (float) getWidth(); }
@@ -209,13 +214,16 @@ public:
         p.scopeFifo.prepareToRead (ready, s1, n1, s2, n2);
         auto take = [&] (int s, int n) { for (int i = 0; i < n; ++i) { bufferIn[(size_t) fill] = p.scopeIn[(size_t) (s + i)]; bufferOut[(size_t) fill] = p.scopeOut[(size_t) (s + i)]; fill = (fill + 1) & (size - 1); } };
         take (s1, n1); take (s2, n2); p.scopeFifo.finishedRead (n1 + n2);
-        if (ready > 0) { analyse (bufferIn, in); analyse (bufferOut, out); }
-        else for (auto* v : { &in, &out }) for (auto& x : *v) x = jmax (floor, x - 1.5f);
+        // Measured every other frame, and eased towards on every frame, so the
+        // picture glides instead of stepping.
+        if (ready > 0 && (measure = ! measure)) { analyse (bufferIn, goalIn); analyse (bufferOut, goalOut); }
+        else if (ready == 0) for (auto* v : { &goalIn, &goalOut }) std::fill (v->begin(), v->end(), floor);
+        ease (in, goalIn); ease (out, goalOut);
 
         const float now[] { p.get ("bandLow"), p.get ("bandHigh"), p.get ("detLow"), p.get ("detHigh"), p.get ("detSlope"), (float) p.rate(), (float) getWidth() };
         if (! std::equal (std::begin (now), std::end (now), std::begin (drawn))) { std::copy (std::begin (now), std::end (now), std::begin (drawn)); curves(); }
         split = p.get ("band") > 0.5f;
-        for (int z = 0; z < Gate::numZones; ++z) gain[z] = p.zoneGain[z].load (std::memory_order_relaxed);
+        for (int z = 0; z < Gate::numZones; ++z) { const float to = p.zoneGain[z].load (std::memory_order_relaxed); gain[z] = std::abs (to - gain[z]) < 0.0005f ? to : gain[z] + (to - gain[z]) * 0.5f; }
     }
 
     void paint (Graphics& g) override
@@ -283,8 +291,14 @@ private:
     dsp::FFT fft { order };
     dsp::WindowingFunction<float> window { (size_t) size, dsp::WindowingFunction<float>::hann };
     std::vector<float> bufferIn { std::vector<float> ((size_t) size) }, bufferOut { std::vector<float> ((size_t) size) }, work { std::vector<float> ((size_t) size * 2) };
-    std::vector<float> in, out, lowPart, highPart, detector;
+    std::vector<float> in, out, goalIn, goalOut, lowPart, highPart, detector; bool measure = false;
     float drawn[7] {}, gain[Gate::numZones] { 1, 1, 1, 1 }; int fill = 0; bool split = true;
+
+    static void ease (std::vector<float>& now, const std::vector<float>& goal)
+    {
+        if (now.size() != goal.size()) now.assign (goal.size(), floor);
+        for (size_t i = 0; i < now.size(); ++i) now[i] = goal[i] > now[i] ? now[i] + (goal[i] - now[i]) * 0.45f : jmax (goal[i], now[i] - 1.0f);
+    }
 
     void analyse (const std::vector<float>& source, std::vector<float>& target)
     {
@@ -303,7 +317,7 @@ private:
             else for (int k = (int) a; k <= jmin (size / 2, (int) b); ++k) m = jmax (m, work[(size_t) k]);
             // A 3 dB per octave tilt around 1 kHz, so a balanced drum reads level.
             const float db = toDb (m * 4.0f / size) + 3.0f * (float) std::log2 (jmax (20.0, hz) / 1000.0);
-            target[i] = jmax (floor, db > target[i] ? target[i] + (db - target[i]) * 0.6f : jmax (db, target[i] - 1.5f));
+            target[i] = jmax (floor, db);
         }
     }
 

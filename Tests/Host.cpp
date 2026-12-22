@@ -76,6 +76,22 @@ static int tests()
     for (auto [sr, block] : std::initializer_list<std::pair<double, int>> { { 44100, 1 }, { 96000, 4096 }, { 192000, 64 } }) { p.prepareToPlay (sr, 32); check (p.getLatencySamples() == Gate::delayFor (sr), "latency reported"); play (p, e, 0.2, sr, block); }
     p.prepareToPlay (48000, 512);
 
+    // Every line on the displays stays under the mouse, and Shift moves it slowly.
+    {
+        p.loadPreset (factoryPresets()[0]); e->view().refresh (0); int lines = 0;
+        for (auto* child : e->view().getChildren())
+        {
+            auto* f = dynamic_cast<FreqLine*> (child); auto* t = dynamic_cast<ThresholdLine*> (child); if (f == nullptr && t == nullptr) continue;
+            ++lines; auto& c = *dynamic_cast<Control*> (child); auto where = [&] { return f != nullptr ? f->lineX() : t->lineY(); };
+            auto event = [&] (float moved, int mods) { const Point<float> at = f != nullptr ? Point<float> (300 + moved, 20) : Point<float> (300, 100 + moved);
+                return MouseEvent (Desktop::getInstance().getMainMouseSource(), at, ModifierKeys (ModifierKeys::leftButtonModifier | mods), MouseInputSource::defaultPressure, MouseInputSource::defaultOrientation, MouseInputSource::defaultRotation, MouseInputSource::defaultTiltX, MouseInputSource::defaultTiltY, &c, &c, Time::getCurrentTime(), at, Time::getCurrentTime(), 1, true); };
+            const float start = where(), way = start > 400 ? -1.0f : 1.0f; c.mouseDown (event (0, 0)); float last = start;
+            for (int px = 1; px <= 60; ++px) { c.mouseDrag (event (way * (float) px, 0)); check (std::abs (where() - (start + way * (float) px)) < 0.75f && std::abs (where() - last) < 2.0f, "line follows the mouse, " + c.getTitle() + " at " + String (px) + " moved " + String (where() - start)); last = where(); }
+            c.mouseUp (event (way * 60, 0)); const float from = where(); c.mouseDown (event (0, ModifierKeys::shiftModifier)); c.mouseDrag (event (way * 50, ModifierKeys::shiftModifier)); check (std::abs (std::abs (where() - from) - 6) < 0.8f, "Shift moves a line slowly"); c.mouseUp (event (way * 50, 0));
+        }
+        check (lines == 5, "all five lines were dragged");
+    }
+
     // Undo, redo, edited mark.
     p.loadPreset (factoryPresets()[0]); p.set ("threshold", -20); check (p.edited(), "edit is noticed"); p.set ("release", 400);
     p.undo(); check (std::abs (p.get ("release") - 140) < 0.01f && p.get ("threshold") == -20, "undo steps back one change");

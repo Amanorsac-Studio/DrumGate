@@ -206,6 +206,8 @@ public:
     }
 
 protected:
+    // For the long lines, where the usual wheel step would leap across the display.
+    static MouseWheelDetails gentle (const MouseEvent& e, MouseWheelDetails w) { const float k = e.mods.isShiftDown() ? 0.05f : 0.25f; w.deltaX *= k; w.deltaY *= k; return w; }
     virtual Rectangle<int> valueArea() { return getLocalBounds(); }
     RangedAudioParameter& param;
 
