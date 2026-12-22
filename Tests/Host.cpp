@@ -1,414 +1,188 @@
 #include "../Source/Plugin.cpp"
+#include "../Source/Recording.h"
 #include <iostream>
 
-// Feeds a drum-like pattern through the gate so the meters and the detector
-// history show real movement in a captured frame.
-static void playPattern (Processor& p, Editor& editor, int blocks)
-{
-    AudioBuffer<float> audio (2, 512);
-    MidiBuffer midi;
-    Random rng (20260911);
+// Checks the whole plug-in in process, and renders the pictures used in the docs
+// so they can never show an interface that does not exist.
+static int checks = 0;
+static void check (bool ok, const String& name) { ++checks; if (! ok) { std::cerr << "FAIL: " << name << std::endl; std::exit (1); } }
 
-    for (int block = 0; block < blocks; ++block)
+//==============================================================================
+// A made-up but drum-shaped track: snare hits, a few ghosts, and cymbal wash.
+struct Drums
+{
+    Random rng { 7 }; double phase = 0; float wash = 0, last = 0; int n = 0;
+    float next (double sr)
     {
-        for (int i = 0; i < 512; ++i)
-        {
-            const int n = block * 512 + i;
-            const int phase = n % 24000;                           // one hit every half second
-            const float body  = std::exp (-phase / 2600.0f);
-            const float crack = std::exp (-phase / 420.0f);
-            const float hit   = body * 0.75f * std::sin (n * 0.035f)
-                              + crack * 0.55f * (rng.nextFloat() * 2.0f - 1.0f);
-            const float bleed = 0.006f * (rng.nextFloat() * 2.0f - 1.0f);
-            audio.setSample (0, i, hit + bleed);
-            audio.setSample (1, i, hit + bleed);
-        }
-        p.processBlock (audio, midi);
-        editor.refreshMeters();
+        const int beat = (int) (sr * 0.42), step = n / beat, at = n % beat; const double t = at / sr; const bool ghost = step % 4 == 2;
+        const float level = ghost ? 0.11f : step % 4 == 0 ? 0.85f : 0.66f; const float white = rng.nextFloat() * 2 - 1;
+        phase += 2 * Gate::pi * (185 + 90 * std::exp (-t * 60)) / sr;
+        const float body = (float) (std::sin (phase) * std::exp (-t * 13)), snap = white * (float) std::exp (-t * 38);
+        const float bright = white - last; last = white;                            // cymbals sit up high
+        wash = jmax (wash * (float) (1 - 2.2 / sr), at == 0 && step % 2 == 1 ? 1.0f : 0.0f);
+        ++n; return level * (0.8f * body + 0.4f * snap) + bright * (0.004f + 0.022f * wash);
+    }
+};
+
+static void play (Processor& p, Editor* e, double seconds, double sr = 48000, int block = 320, Drums* source = nullptr)
+{
+    Drums own; auto& d = source != nullptr ? *source : own; AudioBuffer<float> b (p.getTotalNumInputChannels(), block); MidiBuffer m; int rendered = 0;
+    for (int i = 0; i < (int) (seconds * sr / block); ++i)
+    {
+        for (int s = 0; s < block; ++s) { const float x = d.next (sr); for (int c = 0; c < b.getNumChannels(); ++c) b.setSample (c, s, x); }
+        p.processBlock (b, m); rendered += block;
+        for (int s = 0; s < block; ++s) if (! std::isfinite (b.getSample (0, s)) || b.getSample (0, s) != b.getSample (1, s)) check (false, "finite, linked output");
+        if (e != nullptr && rendered >= sr / 30) { e->view().refresh (1.0 / 30); rendered = 0; }
     }
 }
 
-static bool writePng (const Image& image, const File& file)
+static bool writePng (const Image& i, const File& f) { f.getParentDirectory().createDirectory(); f.deleteFile(); FileOutputStream s (f); return PNGImageFormat().writeImageToStream (i, s); }
+static File absolute (const String& s) { return File::isAbsolutePath (s) ? File (s) : File::getCurrentWorkingDirectory().getChildFile (s); }
+
+static Image shot (const String& preset, float scale, const std::function<void (Processor&, Editor&)>& prepare = {})
 {
-    file.getParentDirectory().createDirectory();
-    file.deleteFile();
-    FileOutputStream stream (file);
-    PNGImageFormat png;
-    return png.writeImageToStream (image, stream);
-}
-
-// Marketing capture mode: renders the editor under several presets at 2x.
-static int writeShots (const File& folder)
-{
-    struct Shot { int preset; const char* name; };
-    const Shot shots[] { { 0, "default" }, { 1, "kick" }, { 2, "snare" }, { 5, "cymbal-spill" } };
-
-    for (auto& shot : shots)
-    {
-        Processor p;
-        std::unique_ptr<AudioProcessorEditor> holder (p.createEditor());
-        auto* editor = dynamic_cast<Editor*> (holder.get());
-        if (editor == nullptr) return 10;
-
-        p.prepareToPlay (48000, 512);
-        p.preset (shot.preset);
-        playPattern (p, *editor, 300);
-        editor->refreshMeters();
-
-        const auto picture = holder->createComponentSnapshot (holder->getLocalBounds(), true, 2.0f);
-        if (! writePng (picture, folder.getChildFile (String ("ui-") + shot.name + ".png"))) return 11;
-        std::cout << "shot: " << shot.name << '\n';
-    }
-
-    AboutPanel about;
-    about.setBounds (0, 0, 580, 440);
-    if (! writePng (about.createComponentSnapshot (about.getLocalBounds(), true, 2.0f),
-                    folder.getChildFile ("ui-about.png"))) return 12;
-    std::cout << "shot: about\n";
-    return 0;
+    Processor p; std::unique_ptr<AudioProcessorEditor> h (p.createEditor()); auto& e = dynamic_cast<Editor&> (*h);
+    p.prepareToPlay (48000, 320); for (auto& f : factoryPresets()) if (preset == f.name) p.loadPreset (f);
+    play (p, &e, 7.47);     // a third of a second after a hit, with the highs already closed
+    if (prepare) prepare (p, e); e.view().refresh (0);
+    return h->createComponentSnapshot (h->getLocalBounds(), true, scale);
 }
 
 //==============================================================================
-// Marketing boards, composed with the product's own palette and typefaces so the
-// images and the plugin cannot drift apart.
-namespace Marketing
+static float ratio (Colour a, Colour b)
 {
-    static Typeface::Ptr sansFace() { return Typeface::createSystemTypefaceFor (BinaryData::Inter_ttf, BinaryData::Inter_ttfSize); }
-    static Typeface::Ptr monoFace() { return Typeface::createSystemTypefaceFor (BinaryData::JetBrainsMono_ttf, BinaryData::JetBrainsMono_ttfSize); }
-
-    static Font sans (float height, bool bold = false)
-    {
-        auto f = Font (FontOptions (sansFace()).withHeight (height));
-        return bold ? f.boldened() : f;
-    }
-    static Font mono (float height) { return Font (FontOptions (monoFace()).withHeight (height)); }
-
-    static void backdrop (Graphics& g, int width, int height)
-    {
-        g.fillAll (Palette::ink);
-
-        ColourGradient glow (Palette::accent.withAlpha (0.20f), width * 0.16f, height * 0.10f,
-                             Palette::ink.withAlpha (0.0f),     width * 0.16f, height * 1.05f, true);
-        g.setGradientFill (glow);
-        g.fillAll();
-
-        g.setColour (Palette::line.withAlpha (0.16f));
-        for (int x = 0; x < width; x += 64)  g.drawVerticalLine (x, 0.0f, (float) height);
-        for (int y = 0; y < height; y += 64) g.drawHorizontalLine (y, 0.0f, (float) width);
-    }
-
-    static void logoMark (Graphics& g, float x, float centreY, float scale)
-    {
-        g.setColour (Palette::accent);
-        for (int i = 0; i < 7; ++i)
-        {
-            const float h = (12.0f + (float) ((i * 17) % 29)) * scale;
-            g.fillRoundedRectangle (x + i * 6.0f * scale, centreY - h * 0.5f, 3.0f * scale, h, 1.5f * scale);
-        }
-    }
-
-    static void framedImage (Graphics& g, const Image& image, Rectangle<float> dest, float radius)
-    {
-        DropShadow (Colours::black.withAlpha (0.7f), (int) (radius * 4.0f), { 0, (int) (radius * 1.2f) })
-            .drawForRectangle (g, dest.toNearestInt());
-        {
-            Graphics::ScopedSaveState save (g);
-            Path clip;
-            clip.addRoundedRectangle (dest, radius);
-            g.reduceClipRegion (clip);
-            g.drawImage (image, dest, RectanglePlacement::fillDestination);
-        }
-        g.setColour (Palette::line);
-        g.drawRoundedRectangle (dest.reduced (1.0f), radius, 2.0f);
-    }
-
-    static Image hero (const Image& shot)
-    {
-        const int width = 2400, height = 1260;
-        Image canvas (Image::ARGB, width, height, true);
-        Graphics g (canvas);
-        backdrop (g, width, height);
-
-        framedImage (g, shot, { 1088.0f, 232.0f, 1420.0f, 927.0f }, 22.0f);
-
-        logoMark (g, 150.0f, 196.0f, 2.0f);
-        g.setColour (Palette::muted);
-        g.setFont (sans (24.0f));
-        g.drawText ("AMANORSAC FREQUENCY DEPENDENT GATE", 248, 180, 640, 32, Justification::centredLeft);
-
-        g.setColour (Palette::text);
-        g.setFont (sans (116.0f, true));
-        g.drawText ("AFD GATE", 146, 258, 1000, 140, Justification::topLeft);
-
-        g.setColour (Palette::accent);
-        g.fillRect (150, 432, 132, 6);
-
-        g.setColour (Palette::text);
-        g.setFont (sans (40.0f));
-        g.drawText ("Filter the trigger. Shape the tail.", 150, 472, 900, 56, Justification::topLeft);
-
-        g.setColour (Palette::muted);
-        g.setFont (sans (25.0f));
-        g.drawFittedText ("A linear-phase drum gate that listens to one band of the signal and turns "
-                          "down another. Built for spill, bleed and cymbal wash on close-miked kits.",
-                          150, 552, 860, 110, Justification::topLeft, 4);
-
-        const char* points[] {
-            "Drag the trigger band on a 20 Hz to 20 kHz scale",
-            "Decibel-domain envelope, lookahead and retrigger lockout",
-            "A/B setups, undo, external sidechain, seven drum presets"
-        };
-        int y = 700;
-        for (auto* point : points)
-        {
-            g.setColour (Palette::accent);
-            g.fillEllipse (154.0f, (float) y + 11.0f, 10.0f, 10.0f);
-            g.setColour (Palette::text);
-            g.setFont (sans (25.0f));
-            g.drawText (point, 188, y, 860, 34, Justification::centredLeft);
-            y += 52;
-        }
-
-        g.setColour (Palette::line);
-        g.fillRect (150, 900, 900, 1);
-        g.setColour (Palette::faint);
-        g.setFont (mono (21.0f));
-        g.drawText ("VST3   AUv3   STANDALONE", 150, 932, 560, 30, Justification::centredLeft);
-        g.drawText ("WINDOWS   iOS", 760, 932, 290, 30, Justification::centredRight);
-        return canvas;
-    }
-
-    static Image feature (const Image& shot, const char* title, const char* body, Rectangle<int> source)
-    {
-        const int width = 2200, margin = 110;
-        const int cropWidth = width - margin * 2;
-        const int cropHeight = (int) std::lround ((double) cropWidth * source.getHeight() / source.getWidth());
-        const int cropTop = 356;
-        const int height = cropTop + cropHeight + margin;
-
-        Image canvas (Image::ARGB, width, height, true);
-        Graphics g (canvas);
-        backdrop (g, width, height);
-
-        g.setColour (Palette::accent);
-        g.fillRect (margin, 118, 88, 5);
-        g.setColour (Palette::text);
-        g.setFont (sans (56.0f, true));
-        g.drawText (title, margin, 150, 1800, 70, Justification::topLeft);
-        g.setColour (Palette::muted);
-        g.setFont (sans (27.0f));
-        g.drawFittedText (body, margin, 234, 1750, 96, Justification::topLeft, 3);
-
-        framedImage (g, shot.getClippedImage (source),
-                     Rectangle<float> ((float) margin, (float) cropTop, (float) cropWidth, (float) cropHeight), 14.0f);
-        return canvas;
-    }
-
-    static Image presetBoard()
-    {
-        struct Row { const char* name; const char* intent; };
-        const Row rows[] {
-            { "Default / full band",           "Neutral starting point" },
-            { "Kick / tight low end",          "Narrow low trigger, deep cut, long lockout" },
-            { "Snare / natural body",          "Mid trigger, moderate depth, keeps ghost notes" },
-            { "Toms / long resonance",         "Low trigger, long hold and release" },
-            { "Hi-hat / tighten",              "High trigger, very fast envelope" },
-            { "Cymbal spill / frequency gate", "Triggers on the snare, cuts the high spill only" },
-            { "Room / ambience control",       "Slow, shallow, with extra lookahead" }
-        };
-
-        const int width = 1800, height = 1120;
-        Image canvas (Image::ARGB, width, height, true);
-        Graphics g (canvas);
-        backdrop (g, width, height);
-
-        g.setColour (Palette::accent);
-        g.fillRect (110, 108, 88, 5);
-        g.setColour (Palette::text);
-        g.setFont (sans (56.0f, true));
-        g.drawText ("Seven starting points", 110, 140, 1400, 70, Justification::topLeft);
-        g.setColour (Palette::muted);
-        g.setFont (sans (27.0f));
-        g.drawText ("One per part of the kit. Each one is a place to begin, not a finished setting.",
-                    110, 224, 1500, 40, Justification::topLeft);
-
-        int y = 306;
-        for (auto& row : rows)
-        {
-            auto card = Rectangle<float> (110.0f, (float) y, 1580.0f, 96.0f);
-            g.setColour (Palette::panel);
-            g.fillRoundedRectangle (card, 12.0f);
-            g.setColour (Palette::line);
-            g.drawRoundedRectangle (card.reduced (0.5f), 12.0f, 1.0f);
-
-            g.setColour (Palette::accent);
-            g.fillRoundedRectangle (card.getX() + 22.0f, card.getY() + 28.0f, 5.0f, 40.0f, 2.5f);
-            g.setColour (Palette::text);
-            g.setFont (sans (28.0f));
-            g.drawText (row.name, (int) card.getX() + 46, y + 18, 640, 34, Justification::centredLeft);
-            g.setColour (Palette::muted);
-            g.setFont (sans (23.0f));
-            g.drawText (row.intent, (int) card.getX() + 700, y + 18, 850, 34, Justification::centredLeft);
-            y += 110;
-        }
-        return canvas;
-    }
-
-    static Image socialCard (const Image& shot)
-    {
-        const int width = 1200, height = 630;
-        Image canvas (Image::ARGB, width, height, true);
-        Graphics g (canvas);
-        backdrop (g, width, height);
-
-        framedImage (g, shot, { 560.0f, 176.0f, 760.0f, 496.0f }, 14.0f);
-
-        logoMark (g, 72.0f, 132.0f, 1.3f);
-        g.setColour (Palette::muted);
-        g.setFont (sans (16.0f));
-        g.drawText ("AMANORSAC FREQUENCY DEPENDENT GATE", 136, 120, 420, 24, Justification::centredLeft);
-        g.setColour (Palette::text);
-        g.setFont (sans (72.0f, true));
-        g.drawText ("AFD GATE", 70, 186, 520, 88, Justification::topLeft);
-        g.setColour (Palette::accent);
-        g.fillRect (72, 296, 84, 4);
-        g.setColour (Palette::text);
-        g.setFont (sans (24.0f));
-        g.drawFittedText ("A linear-phase gate that listens to one band and turns down another.",
-                          72, 326, 440, 90, Justification::topLeft, 3);
-        g.setColour (Palette::faint);
-        g.setFont (mono (15.0f));
-        g.drawText ("VST3   AUv3   STANDALONE", 72, 470, 440, 24, Justification::centredLeft);
-        return canvas;
-    }
+    auto lum = [] (Colour c) { auto f = [] (float v) { return v <= 0.03928f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); }; return 0.2126f * f (c.getFloatRed()) + 0.7152f * f (c.getFloatGreen()) + 0.0722f * f (c.getFloatBlue()); };
+    const float x = lum (a), y = lum (b); return (jmax (x, y) + 0.05f) / (jmin (x, y) + 0.05f);
 }
 
-static int writeBoards (const File& folder)
+static MemoryBlock oldSession (bool band, float mix, const char* setup)
 {
-    const auto shot = ImageFileFormat::loadFrom (folder.getChildFile ("ui-snare.png"));
-    const auto spill = ImageFileFormat::loadFrom (folder.getChildFile ("ui-cymbal-spill.png"));
-    if (! shot.isValid() || ! spill.isValid()) return 20;
-
-    struct Board { const char* name; Image image; };
-    // Panel bounds are doubled, because the shots are rendered at 2x.
-    const Board boards[] {
-        { "hero",             Marketing::hero (shot) },
-        { "feature-trigger",  Marketing::feature (spill, "Choose what opens the gate",
-                                                  "The trigger band is the only part of the signal the detector hears. Drag an edge to move "
-                                                  "one end, drag the middle to slide the whole band. The gated band below it is what actually "
-                                                  "gets turned down, so a snare can open a gate that only cuts cymbal spill.",
-                                                  { 48, 640, 2264, 316 }) },
-        { "feature-detector", Marketing::feature (shot, "See the decision, not just the result",
-                                                  "The display draws the filtered detector against the opening threshold and the hysteresis "
-                                                  "line beneath it, with gain reduction filled in behind. If the gate misses a ghost note you "
-                                                  "can see why before you touch a control.",
-                                                  { 48, 248, 2264, 372 }) },
-        { "feature-toolbar",  Marketing::feature (shot, "Compare, undo, recall",
-                                                  "Two independent setups for A/B comparison, undo and redo across every control, factory "
-                                                  "presets with step arrows, and setup files you can save and reload. The name is marked "
-                                                  "the moment you change anything.",
-                                                  { 48, 160, 2264, 76 }) },
-        { "presets",          Marketing::presetBoard() },
-        { "social-card",      Marketing::socialCard (shot) }
-    };
-
-    for (auto& board : boards)
-    {
-        if (! writePng (board.image, folder.getChildFile (String (board.name) + ".png"))) return 21;
-        std::cout << "board: " << board.name << " " << board.image.getWidth() << "x" << board.image.getHeight() << '\n';
-    }
-    return 0;
+    String x ("<DrumGateState editorWidth=\"1180\" presetIndex=\"2\" currentSetup=\"0\"");
+    if (*setup) x << " setupA=\"" << setup << "\" setupB=\"" << setup << "\" presetSnapshot=\"" << setup << "\"";
+    x << ">";
+    const std::pair<const char*, float> v[] { { "threshold", -33 }, { "hysteresis", 5 }, { "retrigger", 12 }, { "lookahead", 2 }, { "attack", 0.4f }, { "hold", 22 }, { "release", 210 }, { "depth", 30 }, { "mix", mix }, { "output", 1.5f },
+        { "detLow", 90 }, { "detHigh", 5000 }, { "bandLow", 1500 }, { "bandHigh", 9000 }, { "band", band ? 1.0f : 0.0f }, { "external", 0 }, { "listen", 0 }, { "bypass", 0 } };
+    for (auto& [id, val] : v) x << "<PARAM id=\"" << id << "\" value=\"" << val << "\"/>";
+    x << "</DrumGateState>"; MemoryBlock b; AudioProcessor::copyXmlToBinary (*parseXML (x), b); return b;
 }
 
-// In-process integration check: render, stereo linking, state recall, editor snapshot.
+static int tests()
+{
+    Processor p; std::unique_ptr<AudioProcessorEditor> h (p.createEditor()); auto* e = dynamic_cast<Editor*> (h.get()); check (e != nullptr, "editor opens");
+    p.prepareToPlay (48000, 512); play (p, e, 3);
+    for (auto& f : factoryPresets()) { p.loadPreset (f); check (! p.edited() && p.presetName() == f.name, String ("preset is clean: ") + f.name); play (p, e, 0.5); }
+
+    // Block sizes and rates, including one sample at a time.
+    for (auto [sr, block] : std::initializer_list<std::pair<double, int>> { { 44100, 1 }, { 96000, 4096 }, { 192000, 64 } }) { p.prepareToPlay (sr, 32); check (p.getLatencySamples() == Gate::delayFor (sr), "latency reported"); play (p, e, 0.2, sr, block); }
+    p.prepareToPlay (48000, 512);
+
+    // Undo, redo, edited mark.
+    p.loadPreset (factoryPresets()[0]); p.set ("threshold", -20); check (p.edited(), "edit is noticed"); p.set ("release", 400);
+    p.undo(); check (std::abs (p.get ("release") - 140) < 0.01f && p.get ("threshold") == -20, "undo steps back one change");
+    p.undo(); check (! p.edited(), "undo back to the preset"); p.redo(); check (p.get ("threshold") == -20, "redo");
+    p.loadPreset (factoryPresets()[4]); p.undo(); check (p.presetName() == "Default" && p.get ("threshold") == -20, "undo a whole preset");
+
+    // A and B hold their own values and names.
+    p.loadPreset (factoryPresets()[2]); p.selectSetup (1); p.loadPreset (factoryPresets()[7]); p.selectSetup (0); check (p.presetName() == factoryPresets()[2].name, "A keeps its preset"); p.selectSetup (1); check (p.presetName() == factoryPresets()[7].name, "B keeps its preset");
+    p.copyToOther(); p.selectSetup (0); check (p.presetName() == factoryPresets()[7].name, "copy to the other setup");
+
+    // Round trip.
+    p.set ("highDecay", 0.33f); p.set ("detSlope", 2); MemoryBlock saved; p.getStateInformation (saved);
+    { Processor q; q.setStateInformation (saved.getData(), (int) saved.getSize()); const auto a = p.capture(), b = q.capture(); for (size_t i = 0; i < a.size(); ++i) check (std::abs (a[i] - b[i]) < 1e-5f, "state round trip, value " + String ((int) i)); check (q.presetName() == p.presetName() && q.edited(), "preset name and edited mark survive"); }
+
+    // Sessions saved by 1.0.0.
+    {
+        Processor q; auto s = oldSession (true, 100, ""); q.setStateInformation (s.getData(), (int) s.getSize());
+        check (std::abs (q.get ("threshold") + 33) < 0.01f && std::abs (q.get ("release") - 210) < 0.02f && std::abs (q.get ("bandLow") - 1500) < 0.5f, "old values load");
+        check (q.get ("lowAmt") == 0 && q.get ("midAmt") == 100 && q.get ("highAmt") == 0 && q.get ("curve") == 0 && q.get ("detSlope") == 0, "old band mode gates only its band");
+        s = oldSession (false, 60, ""); q.setStateInformation (s.getData(), (int) s.getSize());
+        check (q.get ("band") == 0 && q.get ("mix") == 100, "old full band stays full band");
+        const float want = 0.4f + 0.6f * Decibels::decibelsToGain (-30.0f); check (std::abs (Decibels::decibelsToGain (-q.get ("depth")) - want) < 0.001f, "old Mix becomes the same closed level");
+        Processor r; const auto now = r.capture(); StringArray t; for (int i = 0; i < legacyCount; ++i) t.add (String (now[(size_t) i], 6)); s = oldSession (true, 100, t.joinIntoString (" ").toRawUTF8()); q.setStateInformation (s.getData(), (int) s.getSize()); q.selectSetup (1);
+        check (std::abs (q.get ("threshold") + 30) < 0.02f && q.get ("curve") == 0, "old setup B loads");
+    }
+
+    // Damaged and hostile files leave everything alone.
+    {
+        const auto before = p.capture(); auto f = File::createTempFile (".afdset"); auto rejects = [&] (const String& text) { f.replaceWithText (text); return ! p.openPreset (f) && p.capture() == before; };
+        check (rejects (""), "empty file"); check (rejects ("not xml at all <"), "not XML"); check (rejects ("<Other/>"), "someone else's file"); check (rejects (String::repeatedString ("x", Processor::maxSettingsBytes + 10)), "oversized file");
+        f.replaceWithText ("<DrumGateState schema=\"2\"><PARAM id=\"threshold\" value=\"nan\"/><PARAM id=\"release\" value=\"1e300\"/><PARAM id=\"depth\" value=\"-900\"/><PARAM id=\"nonsense\" value=\"1\"/><PARAM/></DrumGateState>");
+        check (p.openPreset (f), "odd values are tolerated"); for (auto v : p.capture()) check (std::isfinite (v) && v >= 0 && v <= 1, "values stay in range"); play (p, nullptr, 0.2); f.deleteFile();
+        const char junk[] { 1, 2, 3 }; p.setStateInformation (junk, 3); p.setStateInformation (nullptr, 0);
+    }
+
+    // The standalone's recording player: mono and stereo, both sample rates, and
+    // files that are not audio.
+    for (int channels : { 1, 2 }) for (double rate : { 44100.0, 48000.0 })
+    {
+        TemporaryFile t (".wav"); AudioBuffer<float> b (channels, 9600); for (int i = 0; i < 9600; ++i) for (int c = 0; c < channels; ++c) b.setSample (c, i, 0.5f * (float) std::sin (i * 2 * Gate::pi * 10 / 9600 * (c + 1)));
+        { std::unique_ptr<OutputStream> out (t.getFile().createOutputStream()); WavAudioFormat wav; auto writer = wav.createWriterFor (out, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (24)); check (writer != nullptr && writer->writeFromAudioSampleBuffer (b, 0, 9600), "test file written"); }
+        Recording r; const auto problem = r.open (t.getFile()); check (problem.isEmpty() && r.isPlaying(), "recording opens: " + problem);
+        AudioBuffer<float> out (2, 512); double worst = 0; int at = 0;
+        for (int block = 0; block < 40; ++block) { out.clear(); r.render (out, 512, rate); for (int i = 0; i < 512; ++i, ++at) worst = jmax (worst, (double) std::abs (out.getSample (1, i) - b.getSample (channels - 1, at % 9600))); }
+        check (worst < 1e-4, "recording plays and loops exactly"); out.clear(); r.setPlaying (false); r.render (out, 512, rate); check (out.getMagnitude (0, 512) == 0, "stopped is silent");
+    }
+    { Recording r; TemporaryFile t (".wav"); check (r.open (t.getFile()).isNotEmpty(), "missing recording"); t.getFile().replaceWithText ("RIFFnonsense"); check (r.open (t.getFile()).isNotEmpty() && ! r.isPlaying(), "damaged recording"); }
+
+    // Closing the editor stops the display feed.
+    h.reset(); check (p.viewers == 0, "nothing watches a closed editor"); p.columnFifo.reset(); play (p, nullptr, 0.5); check (p.columnFifo.getNumReady() == 0, "no display work while closed");
+
+    // Mono.
+    { Processor q; auto l = q.getBusesLayout(); l.inputBuses.getReference (0) = AudioChannelSet::mono(); l.outputBuses.getReference (0) = AudioChannelSet::mono(); check (q.setBusesLayout (l), "mono layout"); q.prepareToPlay (48000, 64); AudioBuffer<float> b (1, 64); b.clear(); MidiBuffer m; q.processBlock (b, m); }
+
+    // Text values typed by hand.
+    check (Processor::parseValue ("Hz", "2.5k") == 2500 && Processor::parseValue ("ms", "1.2 s") == 1200 && Processor::parseValue ("ms", "80 ms") == 80 && Processor::parseValue ("dB", "-31.5 dB") == -31.5f, "typed values");
+
+    // Contrast: 4.5 to 1 for every text colour on every surface it sits on.
+    for (auto surface : { Ink::back, Ink::panel, Ink::well, Ink::raised }) for (auto text : { Ink::text, Ink::quiet }) check (ratio (text, surface) >= 4.5f, "text contrast " + String (ratio (text, surface), 2));
+    check (ratio (Ink::back, Ink::amber) >= 4.5f && ratio (Ink::red, Ink::panel) >= 4.5f && ratio (Ink::back, Ink::text) >= 4.5f, "tag and warning contrast");
+    std::cout << checks << " integration checks passed\n"; return 0;
+}
+
+//==============================================================================
+static Image board (int w, int h, const std::function<void (Graphics&)>& draw) { Image i (Image::ARGB, w, h, true); Graphics g (i); g.fillAll (Ink::back); g.setImageResamplingQuality (Graphics::highResamplingQuality); draw (g); return i; }
+static void framed (Graphics& g, const Image& i, Rectangle<int> r) { g.drawImage (i, r.toFloat(), RectanglePlacement::stretchToFit); g.setColour (Ink::edge); g.drawRect (r, 2); }
+
+static int pictures (const File& dir)
+{
+    const auto snare = shot ("Snare top, hat bleed", 2), tom = shot ("Rack tom, long note", 2), start = shot ("Default", 2);
+    const auto about = shot ("Default", 2, [] (Processor&, Editor& e) { e.view().openAbout(); });
+    bool ok = writePng (start, dir.getChildFile ("ui-default.png")) && writePng (snare, dir.getChildFile ("ui-snare.png")) && writePng (tom, dir.getChildFile ("ui-tom.png")) && writePng (about, dir.getChildFile ("ui-about.png"));
+
+    ok = ok && writePng (board (2400, 1350, [&] (Graphics& g)
+    {
+        framed (g, snare, { 760, 210, 1500, 996 }); g.setColour (Ink::back); g.setColour (Ink::text); g.setFont (Type::ui (104, 700)); g.drawFittedText ("Close the cymbals. Keep the drum.", 110, 230, 600, 620, Justification::topLeft, 6, 1.0f);
+        g.setFont (Type::ui (32, 450)); g.setColour (Ink::quiet); g.drawFittedText ("AFD Gate closes low, mid and high at different speeds, so the note rings while the bleed goes.", 110, 890, 580, 200, Justification::topLeft, 5, 1.0f);
+        g.setFont (Type::ui (28, 600)); g.setColour (Ink::text); g.drawText ("AFD Gate by Amanorsac Studio", 110, 1140, 600, 40, Justification::centredLeft, false);
+    }), dir.getChildFile ("hero.png"));
+    ok = ok && writePng (board (1200, 630, [&] (Graphics& g)
+    {
+        framed (g, snare, { 470, 90, 840, 558 }); g.setColour (Ink::text); g.setFont (Type::ui (60, 700)); g.drawFittedText ("Close the cymbals. Keep the drum.", 56, 110, 380, 340, Justification::topLeft, 5, 1.0f);
+        g.setFont (Type::ui (22, 600)); g.drawText ("AFD Gate", 56, 490, 300, 30, Justification::centredLeft, false); g.setColour (Ink::quiet); g.setFont (Type::ui (19, 450)); g.drawText ("Windows and macOS", 56, 522, 300, 28, Justification::centredLeft, false);
+    }), dir.getChildFile ("social-card.png"));
+
+    struct Feature { const char *file, *title, *body; const Image* from; Rectangle<int> crop; };
+    const Feature features[] {
+        { "feature-hits.png", "See every hit it catches", "Filled marks opened the gate. Hollow marks came close. Drag the line, or let Learn place it for you.", &snare, { 0, 56, 1120, 314 } },
+        { "feature-bands.png", "Three bands, three decays", "Let the lows ring for as long as the drum does while the highs shut in a fraction of the time.", &tom, { 60, 372, 1000, 230 } },
+        { "feature-envelope.png", "An envelope built for drums", "Curve sets how it closes. Velocity keeps ghost notes short.", &tom, { 0, 606, 1120, 138 } } };
+    for (auto& f : features)
+    {
+        const int w = 2200, iw = w - 200, ih = iw * f.crop.getHeight() / f.crop.getWidth();
+        ok = ok && writePng (board (w, ih + 420, [&] (Graphics& g)
+        {
+            g.setColour (Ink::text); g.setFont (Type::ui (68, 700)); g.drawText (f.title, 100, 90, iw, 80, Justification::centredLeft, false); g.setColour (Ink::quiet); g.setFont (Type::ui (32, 450)); g.drawFittedText (f.body, 100, 186, 1500, 90, Justification::topLeft, 2, 1.0f);
+            framed (g, f.from->getClippedImage (f.crop * 2), { 100, 320, iw, ih });
+        }), dir.getChildFile (f.file));
+    }
+    return ok ? 0 : 5;
+}
+
 int main (int argc, char** argv)
 {
-    ScopedJuceInitialiser_GUI init;
-
-    if (argc > 2 && (String (argv[1]) == "--shots" || String (argv[1]) == "--boards"))
-    {
-        const File folder = File::isAbsolutePath (argv[2]) ? File (argv[2])
-                                                           : File::getCurrentWorkingDirectory().getChildFile (argv[2]);
-        if (String (argv[1]) == "--boards") return writeBoards (folder);
-        return writeShots (folder);
-    }
-
-    Processor p;
-    std::unique_ptr<AudioProcessorEditor> editorHolder (p.createEditor());
-    auto* editor = dynamic_cast<Editor*> (editorHolder.get());
-    if (editor == nullptr) return 1;
-
-    p.prepareToPlay (48000, 512);
-    AudioBuffer<float> audio (2, 512);
-    MidiBuffer midi;
-
-    for (int block = 0; block < 200; ++block)
-    {
-        for (int i = 0; i < 512; ++i)
-        {
-            const int n = block * 512 + i;
-            const float x = 0.6f * std::sin (float (n * 0.13)) * std::exp (-float (n % 12000) / 2000.0f);
-            audio.setSample (0, i, x);
-            audio.setSample (1, i, -x);
-        }
-        p.processBlock (audio, midi);
-        editor->refreshMeters();
-
-        for (int i = 0; i < 512; ++i)
-            if (! std::isfinite (audio.getSample (0, i)) || std::abs (audio.getSample (0, i) + audio.getSample (1, i)) > 1e-6f)
-                return 2;
-    }
-
-    // Every factory preset must render finite audio.
-    for (int preset = 0; preset < 7; ++preset)
-    {
-        p.preset (preset);
-        for (int block = 0; block < 8; ++block)
-        {
-            for (int i = 0; i < 512; ++i)
-            {
-                const int n = block * 512 + i;
-                const float x = 0.7f * std::sin (float (n * 0.31)) * std::exp (-float (n % 4000) / 900.0f);
-                audio.setSample (0, i, x);
-                audio.setSample (1, i, x);
-            }
-            p.processBlock (audio, midi);
-            for (int i = 0; i < 512; ++i)
-                if (! std::isfinite (audio.getSample (0, i))) return 3;
-        }
-    }
-
-    p.preset (0);
-    p.set ("band", 1);
-    p.set ("threshold", -42);
-    p.set ("retrigger", 90);
-    MemoryBlock saved;
-    p.getStateInformation (saved);
-
-    Processor restored;
-    restored.setStateInformation (saved.getData(), int (saved.getSize()));
-    if (restored.get ("band") != 1
-        || std::abs (restored.get ("threshold") + 42) > 0.01f
-        || std::abs (restored.get ("retrigger") - 90) > 0.01f) return 4;
-
-    editor->refreshMeters();
-    auto picture = editorHolder->createComponentSnapshot (editorHolder->getLocalBounds());
-    const String path = argc > 1 ? argv[1] : "docs/interface.png";
-    File out = File::isAbsolutePath (path) ? File (path) : File::getCurrentWorkingDirectory().getChildFile (path);
-    out.getParentDirectory().createDirectory();
-    out.deleteFile();
-    FileOutputStream stream (out);
-    PNGImageFormat png;
-    if (! png.writeImageToStream (picture, stream)) return 5;
-
-    AboutPanel about;
-    about.setBounds (0, 0, 580, 440);
-    auto aboutPicture = about.createComponentSnapshot (about.getLocalBounds());
-    File aboutFile = out.getSiblingFile ("about.png");
-    aboutFile.deleteFile();
-    FileOutputStream aboutStream (aboutFile);
-    if (! png.writeImageToStream (aboutPicture, aboutStream)) return 6;
-
-    std::cout << "PASS: render, stereo linking, presets, state recall, editor and about snapshots\n";
-    return 0;
+    ScopedJuceInitialiser_GUI init; const String mode = argc > 1 ? argv[1] : "";
+    if (mode == "--shot" && argc > 3) return writePng (shot (argv[2], argc > 4 ? String (argv[4]).getFloatValue() : 1.0f), absolute (argv[3])) ? 0 : 5;
+    if (mode == "--about" && argc > 2) return writePng (shot ("Default", 1, [] (Processor&, Editor& e) { e.view().openAbout(); }), absolute (argv[2])) ? 0 : 5;
+    if (mode == "--pictures" && argc > 2) return pictures (absolute (argv[2]));
+    return tests();
 }

@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
-project(DrumGate VERSION 1.0.0)
+project(DrumGate VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if (MSVC)
+    add_compile_options(/MP4)
+endif()
 
 if (APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
@@ -15,6 +18,16 @@ else()
 endif()
 set(JUCE_PATH "${JUCE_DEFAULT_PATH}" CACHE PATH "Location of the JUCE SDK")
 add_subdirectory("${JUCE_PATH}" JUCE)
+
+# JUCE keeps an old Windows resource file when only the version changes, which
+# stamps the wrong version on the binaries. Drop it whenever the version moves.
+if (NOT "${STAMPED_VERSION}" STREQUAL "${PROJECT_VERSION}")
+    file(GLOB_RECURSE stale_stamps "${CMAKE_BINARY_DIR}/*_resources.rc" "${CMAKE_BINARY_DIR}/*_resources.rc.res" "${CMAKE_BINARY_DIR}/*_resources.res")
+    if (stale_stamps)
+        file(REMOVE ${stale_stamps})
+    endif()
+    set(STAMPED_VERSION "${PROJECT_VERSION}" CACHE INTERNAL "")
+endif()
 
 if (APPLE)
     set(DRUMGATE_FORMATS AU VST3 Standalone)
@@ -48,7 +61,7 @@ juce_add_plugin(DrumGate
 
 juce_generate_juce_header(DrumGate)
 juce_add_binary_data(BrandAssets SOURCES
-    Assets/amanorsac-logo.png
+    Assets/amanorsac-lockup.jpg
     Assets/Inter.ttf
     Assets/JetBrainsMono.ttf)
 
@@ -58,7 +71,7 @@ target_compile_definitions(DrumGate PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(DrumGate
-    PRIVATE BrandAssets juce::juce_audio_utils
+    PRIVATE BrandAssets juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags)
 
 # The standalone replaces JUCE's wrapper window, which carries an Options button
@@ -70,16 +83,21 @@ enable_testing()
 
 # Headless DSP tests: no JUCE dependency, so they build and run anywhere.
 add_executable(GateTests Tests/GateTests.cpp)
-add_test(NAME GateDSP COMMAND GateTests)
+foreach(rate 44100 48000 88200 96000 192000)
+    add_test(NAME GateDSP_${rate} COMMAND GateTests rate ${rate})
+endforeach()
+add_test(NAME GateBehaviour COMMAND GateTests behaviour)
 
-# In-process integration test: renders audio, drives the editor, writes docs/interface.png.
+# In-process integration test of the whole plug-in. Also renders the pictures.
 juce_add_console_app(GateValidation PRODUCT_NAME "Gate Validation")
 juce_generate_juce_header(GateValidation)
 target_sources(GateValidation PRIVATE Tests/Host.cpp)
 target_include_directories(GateValidation PRIVATE "${CMAKE_BINARY_DIR}/DrumGate_artefacts/JuceLibraryCode")
 target_compile_definitions(GateValidation PRIVATE
+    JucePlugin_Name="AFD Gate"
+    JucePlugin_VersionString="${PROJECT_VERSION}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(GateValidation PRIVATE BrandAssets juce::juce_audio_utils)
-add_test(NAME GateIntegration COMMAND GateValidation "${CMAKE_CURRENT_SOURCE_DIR}/docs/interface.png")
+target_link_libraries(GateValidation PRIVATE BrandAssets juce::juce_audio_utils juce::juce_dsp)
+add_test(NAME GateIntegration COMMAND GateValidation)

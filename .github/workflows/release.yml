@@ -53,7 +53,7 @@ jobs:
           mkdir -p release/licenses release/docs
           cp -r "$ART/VST3/$PRODUCT.vst3" release/
           cp    "$ART/Standalone/$PRODUCT.exe" release/
-          cp Install.ps1 Install.cmd README.md THIRD_PARTY.md release/
+          cp Install.ps1 Install.cmd README.md CHANGELOG.md THIRD_PARTY_NOTICES.md release/
           cp docs/*.png docs/*.md docs/pluginval-report.txt release/docs/ 2>/dev/null || true
           cp -r docs/marketing release/docs/
           cp JUCE/LICENSE.md release/licenses/JUCE-LICENSE.md

@@ -4,7 +4,7 @@
 
 #define AppName      "AFD Gate"
 #define AppShortName "AFD Gate"
-#define AppVersion   "1.0.0"
+#define AppVersion   "2.0.0"
 #define Publisher    "Amanorsac Studio"
 #define PluginBundle "AFD Gate.vst3"
 
@@ -59,7 +59,8 @@ Source: "..\release\{#PluginBundle}\*"; \
 Source: "..\release\{#AppName}.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: standalone
 
 Source: "..\release\README.md";       DestDir: "{app}"; Flags: ignoreversion
-Source: "..\release\THIRD_PARTY.md";  DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\CHANGELOG.md";    DestDir: "{app}"; Flags: ignoreversion
+Source: "..\release\THIRD_PARTY_NOTICES.md";  DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\docs\*";          DestDir: "{app}\docs";     Flags: ignoreversion recursesubdirs
 Source: "..\release\licenses\*";      DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
 

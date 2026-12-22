@@ -1,13 +1,8 @@
-#include <JuceHeader.h>
+#include "Recording.h"
 
-// A plain host window for the standalone build: the plugin editor and nothing
-// else. JUCE's own standalone wrapper adds an Options button and a muted-input
-// banner, which do not belong on a finished product, so this replaces it.
-
-using namespace juce;
-
-extern AudioProcessor* JUCE_CALLTYPE createPluginFilter();
-extern AudioDeviceManager* standaloneDeviceManager;
+// The standalone application: the plug-in in a plain window, fed by a looping
+// recording or by a live input. Live input is off until it is chosen, so opening
+// the app can never cause feedback.
 
 #if JUCE_WINDOWS
  // Declared directly so this file does not have to pull in the Windows headers.
@@ -15,38 +10,63 @@ extern AudioDeviceManager* standaloneDeviceManager;
  #pragma comment (lib, "dwmapi.lib")
 #endif
 
+extern AudioProcessor* JUCE_CALLTYPE createPluginFilter();
+
 namespace
 {
-class StandaloneWindow final : public DocumentWindow
+class Host final : public StandaloneHost, private AudioIODeviceCallback
 {
 public:
-    explicit StandaloneWindow (AudioProcessor& processor)
-        : DocumentWindow (JucePlugin_Name, Colour (0xff0c1017), DocumentWindow::closeButton)
+    explicit Host (AudioProcessor& p) { player.setProcessor (&p); }
+    void start (const XmlElement* setup) { manager.initialise (2, 2, setup, true); manager.addAudioCallback (this); }
+    void stop() { manager.removeAudioCallback (this); player.setProcessor (nullptr); manager.closeAudioDevice(); }
+
+    AudioDeviceManager& devices() override { return manager; }
+    String fileName() const override { return recording.file().getFileName(); }
+    File currentFile() const { return recording.file(); }
+    void setPlaying (bool b) override { recording.setPlaying (b); }
+    bool isPlaying() const override { return recording.isPlaying(); }
+    void setLive (bool b) override { live = b; }
+    bool isLive() const override { return live; }
+    String openFile (const File& f) override { const auto problem = recording.open (f); if (problem.isEmpty()) live = false; return problem; }
+
+private:
+    AudioDeviceManager manager; AudioProcessorPlayer player; Recording recording;
+    std::atomic<bool> live { false }; AudioBuffer<float> feed; double deviceRate = 44100;
+
+    void audioDeviceAboutToStart (AudioIODevice* d) override { deviceRate = d->getCurrentSampleRate(); feed.setSize (2, jmax (64, d->getCurrentBufferSizeSamples())); player.audioDeviceAboutToStart (d); }
+    void audioDeviceStopped() override { player.audioDeviceStopped(); }
+
+    void audioDeviceIOCallbackWithContext (const float* const* in, int numIn, float* const* out, int numOut, int total, const AudioIODeviceCallbackContext& context) override
     {
-        setUsingNativeTitleBar (true);
-        setContentOwned (processor.createEditorIfNeeded(), true);
-        setResizable (false, false);
-        centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-        useDarkTitleBar();
+        for (int done = 0; done < total;)
+        {
+            const int n = jmin (feed.getNumSamples(), total - done); feed.clear();
+            if (live) { for (int c = 0; c < 2 && numIn > 0; ++c) if (auto* s = in[jmin (c, numIn - 1)]) feed.copyFrom (c, 0, s + done, n); }
+            else recording.render (feed, n, deviceRate);
+            float* slice[16] {}; const int outs = jmin (16, numOut); for (int c = 0; c < outs; ++c) slice[c] = out[c] != nullptr ? out[c] + done : nullptr;
+            player.audioDeviceIOCallbackWithContext (feed.getArrayOfReadPointers(), 2, slice, outs, n, context);
+            done += n;
+        }
     }
 
-    void useDarkTitleBar()
+};
+
+class Window final : public DocumentWindow
+{
+public:
+    explicit Window (AudioProcessor& p) : DocumentWindow (JucePlugin_Name, Colour (0xff131416), DocumentWindow::minimiseButton | DocumentWindow::closeButton)
     {
+        setUsingNativeTitleBar (true); setContentOwned (p.createEditorIfNeeded(), true); setResizable (false, false);
+        centreWithSize (getWidth(), getHeight()); setVisible (true);
        #if JUCE_WINDOWS
-        if (auto* peer = getPeer())
-        {
-            const int on = 1;
-            // DWMWA_USE_IMMERSIVE_DARK_MODE, so the frame matches the plugin.
-            DwmSetWindowAttribute (peer->getNativeHandle(), 20, &on, sizeof (on));
-        }
+        if (auto* peer = getPeer()) { const int on = 1; DwmSetWindowAttribute (peer->getNativeHandle(), 20, &on, sizeof (on)); }   // dark title bar
        #endif
     }
-
     void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
 };
 
-class DrumGateStandalone final : public JUCEApplication
+class App final : public JUCEApplication, private Timer
 {
 public:
     const String getApplicationName() override    { return JucePlugin_Name; }
@@ -56,59 +76,44 @@ public:
 
     void initialise (const String&) override
     {
-        PropertiesFile::Options options;
-        options.applicationName     = JucePlugin_Name;
-        options.filenameSuffix      = ".settings";
-        options.folderName          = "Amanorsac Studio";
-        options.osxLibrarySubFolder = "Application Support";
-        properties.setStorageParameters (options);
-        auto* settings = properties.getUserSettings();
+        PropertiesFile::Options o; o.applicationName = JucePlugin_Name; o.filenameSuffix = ".settings"; o.folderName = "Amanorsac Studio"; o.osxLibrarySubFolder = "Application Support";
+        properties.setStorageParameters (o); auto* settings = properties.getUserSettings();
 
-        processor.reset (createPluginFilter());
-        processor->setPlayConfigDetails (2, 2, 44100.0, 512);
+        processor.reset (createPluginFilter()); processor->setPlayConfigDetails (2, 2, 44100, 512);
+        MemoryBlock stored; if (stored.fromBase64Encoding (settings->getValue ("pluginState")) && stored.getSize() > 0) processor->setStateInformation (stored.getData(), (int) stored.getSize());
 
-        MemoryBlock stored;
-        if (stored.fromBase64Encoding (settings->getValue ("pluginState")) && stored.getSize() > 0)
-            processor->setStateInformation (stored.getData(), (int) stored.getSize());
+        host = std::make_unique<Host> (*processor); standaloneHost = host.get();
+        // A file passed on the command line plays at once. The last one used is
+        // only loaded, so the app never opens making noise.
+        const auto passed = getCommandLineParameterArray()[0]; const auto recent = settings->getValue ("recording");
+        if (File::isAbsolutePath (passed) && File (passed).existsAsFile()) host->openFile (File (passed));
+        else if (File::isAbsolutePath (recent) && File (recent).existsAsFile()) { host->openFile (File (recent)); host->setPlaying (false); }
+        window = std::make_unique<Window> (*processor);
 
-        auto audioSetup = settings->getXmlValue ("audioSetup");
-        deviceManager.initialise (2, 2, audioSetup.get(), true);
-        standaloneDeviceManager = &deviceManager;
-
-        player.setProcessor (processor.get());
-        deviceManager.addAudioCallback (&player);
-
-        window = std::make_unique<StandaloneWindow> (*processor);
+        // The audio system can take seconds to answer on a busy computer, so the
+        // window is drawn first and the device opens after it.
+        startTimer (60);
     }
 
     void shutdown() override
     {
-        window = nullptr;
-        deviceManager.removeAudioCallback (&player);
-        player.setProcessor (nullptr);
-        standaloneDeviceManager = nullptr;
-
-        if (auto* settings = properties.getUserSettings())
+        stopTimer(); window = nullptr; standaloneHost = nullptr;
+        if (auto* settings = properties.getUserSettings(); settings != nullptr && host != nullptr)
         {
-            MemoryBlock block;
-            processor->getStateInformation (block);
-            settings->setValue ("pluginState", block.toBase64Encoding());
-            if (auto audioSetup = deviceManager.createStateXml())
-                settings->setValue ("audioSetup", audioSetup.get());
+            MemoryBlock block; processor->getStateInformation (block); settings->setValue ("pluginState", block.toBase64Encoding()); settings->setValue ("recording", host->currentFile().getFullPathName());
+            if (auto setup = started ? host->devices().createStateXml() : nullptr) settings->setValue ("audioSetup", setup.get());
             settings->saveIfNeeded();
         }
-
-        deviceManager.closeAudioDevice();
-        processor = nullptr;
+        if (host != nullptr) host->stop();
+        host = nullptr; processor = nullptr;
     }
 
 private:
-    ApplicationProperties properties;
-    AudioDeviceManager deviceManager;
-    AudioProcessorPlayer player;
-    std::unique_ptr<AudioProcessor> processor;
-    std::unique_ptr<StandaloneWindow> window;
-};
-} // namespace
+    void timerCallback() override { stopTimer(); auto setup = properties.getUserSettings()->getXmlValue ("audioSetup"); host->start (setup.get()); started = true; }
 
-START_JUCE_APPLICATION (DrumGateStandalone)
+    bool started = false;
+    ApplicationProperties properties; std::unique_ptr<AudioProcessor> processor; std::unique_ptr<Host> host; std::unique_ptr<Window> window;
+};
+}
+
+START_JUCE_APPLICATION (App)

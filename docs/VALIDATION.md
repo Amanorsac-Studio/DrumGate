@@ -1,54 +1,34 @@
-# Validation record
+# Test record
 
-Version 1.0.0, released as AFD Gate (Amanorsac Frequency Dependent Gate). Windows 11 x64, Visual Studio 18 toolset, JUCE 9.0.0, Release configuration.
+AFD Gate 2.0.0, Release build, Windows 11, JUCE 9.0.0, Intel Core i5-1235U.
 
-## What was run
+## Passed
 
-**GateDSP** (`Tests/GateTests.cpp`, headless, no JUCE). Repeated at 44100, 48000, 96000 and 192000 Hz:
+**Engine**, 86 checks. At 44.1, 48, 88.2, 96 and 192 kHz: bypass, zero depth and an open gate return the input sample for sample, and each band can be closed by more than 50 dB while its neighbours change by less than 0.1 dB. Also: hold, hysteresis, retrigger, lookahead, per-band decay, curve, velocity, near-miss marks, the slowest release, click-free bypass, Removed plus Output equals the input, and the drawn trigger curve matches the running filter.
 
-- silence closes the gate down to the depth floor
-- signal above the threshold opens the gate
-- bypass output is sample-accurate against the reported latency
-- a fully dry mix is unity gain
-- with zero depth the complementary band split reconstructs the input to within 1e-6
-- the frequency gate keeps content below the selected band
-- the frequency gate cuts inside the band by more than 27 dB
-- the full-band gate cuts the whole signal
-- output is finite for every sample of every case
+**Whole plug-in**, 120 checks. All 12 presets, block sizes from 1 to 4096, mono, undo, A and B, saving and loading, sessions in the 1.0.0 format, damaged and oversized preset files, recordings, no display work while the editor is closed, and text contrast of at least 4.5 to 1.
 
-At 48 kHz only:
+**pluginval**, strictness 10: passed. The log is in `pluginval-report.txt`.
 
-- a trigger above the threshold opens the gate
-- hysteresis keeps it open below the opening threshold
-- it closes below the hysteresis threshold
-- hold bridges short gaps
-- the retrigger lockout blocks an early re-open and releases once it expires
-- reported latency does not change with the lookahead setting
-- lookahead preserves more of a fast transient than no lookahead
+**Standalone**: opened with a WAV through a real audio device, played it, drew it and closed cleanly.
 
-**GateIntegration** (`Tests/Host.cpp`, in-process, full processor and editor):
+## Measured
 
-- 200 blocks of 512 samples render finite output
-- an anti-phase stereo pair stays anti-phase, confirming linked stereo gain
-- all seven factory presets render finite output
-- parameter state survives a save and reload into a second processor instance
-- the editor constructs, its meter timer runs, and it snapshots to `docs/interface.png`
-- the About panel constructs and snapshots to `docs/about.png`
+| | Share of one core |
+|---|---|
+| 48 kHz, all bands equal or open | 0.7 % or less |
+| 48 kHz, bands at different levels | 3.4 % |
+| 96 kHz, bands at different levels | about 10 % |
+| 192 kHz, bands at different levels | about 20 % |
+| Standalone with its window open | 15 %, on a computer already at full load |
 
-Both are registered with CTest and pass.
+Latency is 512 samples at 48 kHz.
 
-**pluginval** 1.x, strictness level 10, in-process, against the built VST3 bundle: SUCCESS with no warnings or errors. It covers cold and warm open, plugin info, editor open and close, audio processing at 44100, 48000 and 96000 Hz across block sizes 64 to 1024, non-blocking and denormal checks, automation, editor automation, automatable parameters, background-thread state restore, parameter thread safety, bus enumeration and reconfiguration, and parameter fuzzing. Full log in `pluginval-report.txt`. The Steinberg VST3 validator itself was not supplied to pluginval and was skipped.
+## Not done
 
-**macOS signing**, GitHub Actions run 34628688331 on a macOS 15 runner, from tag v1.0.0. Both Developer ID identities imported and were verified present before the build. The universal build signed at build time, and every bundle passed a local check for a valid signature, the hardened runtime, a secure timestamp and the absence of get-task-allow. The installer was built with pkgbuild, signed with productsign, accepted by Apple notarisation, stapled, validated, and passed spctl assessment, which is the verdict a customer's Mac reaches. The stapled .pkg is uploaded as a 67 MB artifact and carries the VST3, the Audio Unit and the standalone app.
-
-**Packaging.** The VST3 bundle is loaded and enumerated by Steinberg's module helper during the build, which writes `Contents/Resources/moduleinfo.json`. It reports the processor and controller classes, category Fx, and version 1.0.0.
-
-## What was not run
-
-- No third-party DAW was launched. Compatibility with Reaper, Cubase, Ableton Live, FL Studio, Studio One or any other host is untested.
-- The standalone executable was launched and its window captured, but it was not driven through a real audio interface with signal.
-- No Linux, AAX or 32-bit build exists. iOS support was dropped before release.
-- The notarised installer has not been run on a Mac. It is signed and Gatekeeper accepts it, but no one has installed it or loaded the plugins in a macOS host.
-- The bundle is unsigned. Windows SmartScreen may warn on first use.
-- No listening test, null test against another gate, or measured impulse response is included in this record.
-- Marketing images in `marketing/` are rendered from the built plugin, not mocked up, but no claim in `MARKETING.md` beyond the verified list has been tested.
+- Never loaded in a DAW, on either platform. The studio's build standard asks for two (B15).
+- The 2.0.0 code has not been compiled on macOS yet, and `auval` has not been run.
+- Not judged by ear on real multitracks. The test drums are generated.
+- 1.0.0 sessions were rebuilt in its format, not saved by a DAW.
+- The Windows installer is unsigned (B37).
+- No hour-long memory test (B20) and no screen reader test.
